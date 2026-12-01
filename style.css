@@ -115,6 +115,42 @@ canvas#gameCanvas {
   font-weight: 600;
 }
 
+#weather-display {
+  gap: 6px;
+  transition: border-color 0.8s ease, box-shadow 0.8s ease;
+}
+#weather-icon {
+  font-size: 14px;
+}
+#weather-name {
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+#weather-display.weather-clear {
+  border-color: rgba(250, 204, 21, 0.35);
+}
+#weather-display.weather-cloudy {
+  border-color: rgba(148, 163, 184, 0.4);
+}
+#weather-display.weather-rain {
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.16);
+}
+#weather-display.weather-storm {
+  border-color: rgba(129, 140, 248, 0.6);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.24);
+}
+#weather-display.weather-snow {
+  border-color: rgba(186, 230, 253, 0.55);
+}
+#weather-display.weather-fog {
+  border-color: rgba(203, 213, 225, 0.45);
+}
+#weather-display.weather-sandstorm {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
 /* 日時・天候ピル（時間帯に応じたスムーズなカラーグロー遷移） */
 #time-display {
   letter-spacing: 0.3px;

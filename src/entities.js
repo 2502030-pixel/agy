@@ -86,7 +86,7 @@ export class Building {
     this.radius = type === 'farmland' ? 22 : (type === 'fence' ? 18 : (type === 'bed' ? 22 : 20));
     this.isOpen = false;
     this.chestItems = type === 'chest' ? new Array(18).fill(null) : null;
-    this.hp = type === 'wall' ? 150 : (type === 'fence' ? 120 : (type === 'door' || type === 'bed' ? 100 : (type === 'farmland' ? 80 : 50)));
+    this.hp = type === 'wall' ? 150 : (type === 'fence' ? 120 : (type === 'door' || type === 'bed' ? 100 : (type === 'farmland' || type === 'glow_lantern' ? 80 : 50)));
     this.maxHp = this.hp;
     this.animTime = Math.random() * 10;
 
@@ -152,6 +152,18 @@ export class Building {
           Math.random() < 0.5 ? '#ffb300' : '#ff5722',
           0.6,
           2.5
+        ));
+      }
+    } else if (this.type === 'glow_lantern') {
+      if (Math.random() < 0.08) {
+        particles.push(new Particle(
+          this.x + (Math.random() - 0.5) * 14,
+          this.y - 4,
+          (Math.random() - 0.5) * 14,
+          -12 - Math.random() * 18,
+          '#22d3ee',
+          0.7,
+          2.2
         ));
       }
     }
@@ -454,7 +466,16 @@ export class Animal {
       for (let i = 0; i < nearbyRes.length; i++) {
         const res = nearbyRes[i];
         if (res.hp <= 0) continue;
-        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
+        if (
+          res.type === 'tree' ||
+          res.type === 'rock' ||
+          res.type === 'iron_rock' ||
+          res.type === 'cactus' ||
+          res.type === 'crystal_node' ||
+          res.type === 'amber_node' ||
+          res.type === 'ice_crystal_node' ||
+          res.type === 'magma_node'
+        ) {
           const resRadius = res.type === 'tree' ? 16 : (res.type === 'cactus' ? 17 : 18);
           if (Math.hypot(nextX - res.x, nextY - res.y) < this.radius + resRadius) {
             blocked = true;
@@ -721,7 +742,16 @@ export class Enemy {
       for (let i = 0; i < nearbyRes.length; i++) {
         const res = nearbyRes[i];
         if (res.hp <= 0) continue;
-        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
+        if (
+          res.type === 'tree' ||
+          res.type === 'rock' ||
+          res.type === 'iron_rock' ||
+          res.type === 'cactus' ||
+          res.type === 'crystal_node' ||
+          res.type === 'amber_node' ||
+          res.type === 'ice_crystal_node' ||
+          res.type === 'magma_node'
+        ) {
           const resRadius = res.type === 'tree' ? 16 : (res.type === 'cactus' ? 17 : 18);
           if (Math.hypot(nextX - res.x, nextY - res.y) < this.radius + resRadius) {
             blocked = true;

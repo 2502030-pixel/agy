@@ -252,8 +252,23 @@ export class Player {
           for (let i = 0; i < nearbyRes.length; i++) {
             const res = nearbyRes[i];
             if (res.hp <= 0) continue;
-            if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
-              const resRadius = res.type === 'tree' ? 24 : (res.type === 'iron_rock' ? 24 : (res.type === 'cactus' ? 18 : 22));
+            if (
+              res.type === 'tree' ||
+              res.type === 'rock' ||
+              res.type === 'iron_rock' ||
+              res.type === 'cactus' ||
+              res.type === 'crystal_node' ||
+              res.type === 'amber_node' ||
+              res.type === 'ice_crystal_node' ||
+              res.type === 'magma_node'
+            ) {
+              const resRadius = res.type === 'tree'
+                ? 24
+                : (res.type === 'iron_rock'
+                  ? 24
+                  : (res.type === 'cactus'
+                    ? 18
+                    : ((res.type === 'crystal_node' || res.type === 'amber_node' || res.type === 'ice_crystal_node' || res.type === 'magma_node') ? 19 : 22)));
               const totalRadius = this.radius + resRadius;
               const distX = this.x - res.x;
               const distY = this.y - res.y;
@@ -445,6 +460,47 @@ export class Player {
           for (let p = 0; p < 5; p++) {
             particles.push(new Particle(hitX, hitY, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, '#9e9e9e', 0.45, 3.5));
           }
+        } else if (
+          res.type === 'crystal_node' ||
+          res.type === 'amber_node' ||
+          res.type === 'ice_crystal_node' ||
+          res.type === 'magma_node'
+        ) {
+          dmg = itemDef && itemDef.toolType === 'pickaxe' ? (itemDef.minePower * 5) : 2;
+          sound.hitStone();
+          const pColor = res.type === 'crystal_node'
+            ? '#c084fc'
+            : (res.type === 'amber_node' ? '#f59e0b' : (res.type === 'ice_crystal_node' ? '#7dd3fc' : '#ff5722'));
+          for (let p = 0; p < 5; p++) {
+            particles.push(new Particle(hitX, hitY, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, pColor, 0.45, 3.5));
+          }
+        } else if (
+          res.type === 'seashell' ||
+          res.type === 'herb_patch' ||
+          res.type === 'mushroom_patch' ||
+          res.type === 'spice_plant' ||
+          res.type === 'glow_mushroom_patch' ||
+          res.type === 'chestnut_pile'
+        ) {
+          const NODE_DROPS = {
+            seashell: { itemId: 'seashell', color: '#fde68a' },
+            herb_patch: { itemId: 'medicinal_herb', color: '#4ade80' },
+            mushroom_patch: { itemId: 'forest_mushroom', color: '#fb923c' },
+            spice_plant: { itemId: 'savanna_spice', color: '#f97316' },
+            glow_mushroom_patch: { itemId: 'glow_mushroom', color: '#22d3ee' },
+            chestnut_pile: { itemId: 'chestnut', color: '#d97706' }
+          };
+          const dropInfo = NODE_DROPS[res.type];
+          const dropDef = ITEMS[dropInfo.itemId];
+          sound.pickup();
+          entities.droppedItems.push(new DroppedItem(dropInfo.itemId, 1 + Math.floor(Math.random() * 2), res.x, res.y));
+          for (let p = 0; p < 6; p++) {
+            particles.push(new Particle(res.x, res.y, (Math.random() - 0.5) * 70, -25 - Math.random() * 30, dropInfo.color, 0.5, 3));
+          }
+          popups.push(new PopupText(`+${dropDef ? dropDef.name : dropInfo.itemId}`, res.x, res.y, dropInfo.color));
+          const idx = world.resources.indexOf(res);
+          if (idx !== -1) world.resources.splice(idx, 1);
+          return;
         } else if (res.type === 'cactus') {
           dmg = itemDef && itemDef.toolType === 'axe' ? (itemDef.chopPower * 5) : 4;
           sound.hitWood();
@@ -490,18 +546,52 @@ export class Player {
           if (res.type === 'tree') {
             entities.droppedItems.push(new DroppedItem('wood', 3 + Math.floor(Math.random() * 3), res.x, res.y));
             entities.droppedItems.push(new DroppedItem('stick', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            if (res.variant === 'palm') {
+              entities.droppedItems.push(new DroppedItem('coconut', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            } else if (res.variant === 'acacia') {
+              entities.droppedItems.push(new DroppedItem('baobab_fruit', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            } else if (res.variant === 'autumn') {
+              entities.droppedItems.push(new DroppedItem('maple_sap', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+              entities.droppedItems.push(new DroppedItem('chestnut', 1, res.x, res.y));
+            }
           } else if (res.type === 'cactus') {
             entities.droppedItems.push(new DroppedItem('wood', 1 + Math.floor(Math.random() * 2), res.x, res.y));
             entities.droppedItems.push(new DroppedItem('fiber', 2, res.x, res.y));
-            entities.droppedItems.push(new DroppedItem('berry', 1, res.x, res.y));
+            entities.droppedItems.push(new DroppedItem('cactus_fruit', 1 + Math.floor(Math.random() * 2), res.x, res.y));
           } else if (res.type === 'rock') {
             entities.droppedItems.push(new DroppedItem('stone', 3 + Math.floor(Math.random() * 3), res.x, res.y));
+            if (res.variant === 'ice') {
+              entities.droppedItems.push(new DroppedItem('ice_crystal', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            } else if (res.variant === 'volcanic') {
+              entities.droppedItems.push(new DroppedItem('magma_crystal', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            } else if (res.variant === 'sandstone' && Math.random() < 0.45) {
+              entities.droppedItems.push(new DroppedItem('desert_amber', 1, res.x, res.y));
+            }
           } else if (res.type === 'iron_rock') {
             const ironCount = res.variant === 'volcanic'
               ? (3 + Math.floor(Math.random() * 2))
               : (2 + Math.floor(Math.random() * 2));
             entities.droppedItems.push(new DroppedItem('iron_ore', ironCount, res.x, res.y));
             entities.droppedItems.push(new DroppedItem('stone', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            if (res.variant === 'ice') {
+              entities.droppedItems.push(new DroppedItem('ice_crystal', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            } else if (res.variant === 'volcanic') {
+              entities.droppedItems.push(new DroppedItem('magma_crystal', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            } else if (res.variant === 'normal' && Math.random() < 0.5) {
+              entities.droppedItems.push(new DroppedItem('quartz_crystal', 1, res.x, res.y));
+            }
+          } else if (res.type === 'crystal_node') {
+            entities.droppedItems.push(new DroppedItem('quartz_crystal', 2 + Math.floor(Math.random() * 2), res.x, res.y));
+            entities.droppedItems.push(new DroppedItem('stone', 1, res.x, res.y));
+          } else if (res.type === 'amber_node') {
+            entities.droppedItems.push(new DroppedItem('desert_amber', 2 + Math.floor(Math.random() * 2), res.x, res.y));
+            entities.droppedItems.push(new DroppedItem('stone', 1, res.x, res.y));
+          } else if (res.type === 'ice_crystal_node') {
+            entities.droppedItems.push(new DroppedItem('ice_crystal', 2 + Math.floor(Math.random() * 2), res.x, res.y));
+            entities.droppedItems.push(new DroppedItem('stone', 1, res.x, res.y));
+          } else if (res.type === 'magma_node') {
+            entities.droppedItems.push(new DroppedItem('magma_crystal', 2 + Math.floor(Math.random() * 2), res.x, res.y));
+            entities.droppedItems.push(new DroppedItem('iron_ore', 1, res.x, res.y));
           }
           const idx = world.resources.indexOf(res);
           if (idx !== -1) world.resources.splice(idx, 1);
@@ -530,7 +620,13 @@ export class Player {
         this.buffs[itemDef.buffType] = Math.max(this.buffs[itemDef.buffType] || 0, itemDef.buffDuration);
       }
       sound.eat();
-      popups.push(new PopupText(`+${itemDef.hungerRestore} 満腹度`, this.x, this.y, '#ffa726'));
+      if (itemDef.hungerRestore > 0) {
+        popups.push(new PopupText(`+${itemDef.hungerRestore} 満腹度`, this.x, this.y, '#ffa726'));
+      } else if (itemDef.thirstRestore > 0) {
+        popups.push(new PopupText(`+${itemDef.thirstRestore} 水分`, this.x, this.y, '#38bdf8'));
+      } else if (itemDef.healthRestore > 0) {
+        popups.push(new PopupText(`+${itemDef.healthRestore} HP`, this.x, this.y, '#66bb6a'));
+      }
       if (itemDef.buffLabel) {
         popups.push(new PopupText(itemDef.buffLabel, this.x, this.y - 18, '#38bdf8'));
       }

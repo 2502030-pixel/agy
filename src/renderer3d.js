@@ -14,6 +14,7 @@ import {
   createDroppedItemModel,
   createFishingBobberModel,
   createWildCropModel,
+  createBiomeNodeModel,
   createTerrainDetailTexture,
   createTerrainBumpTexture,
   createWaterNormalTexture
@@ -267,6 +268,8 @@ const _tmpQuat = new THREE.Quaternion();
 const _tmpScale = new THREE.Vector3();
 const _tmpMat4 = new THREE.Matrix4();
 const _tmpInstColor = new THREE.Color();
+const _tmpEuler = new THREE.Euler();
+const _weatherColorTarget = new THREE.Color();
 
 const _cfgOut = {
   skyColor: new THREE.Color(),
@@ -482,6 +485,20 @@ export class Renderer3D {
     this._syncEpoch = 0;
     this.maxCachedResources = 750;
     this._raycastCandidates = [];
+
+    this._weatherVisual = {
+      sunMult: 1.0,
+      fogNearMult: 1.0,
+      fogFarMult: 1.0,
+      cloudOpacity: 0.85,
+      darkSkyMix: 0,
+      fogTintMix: 0,
+      snowSkyMix: 0,
+      sandMix: 0,
+      precipRain: 0,
+      precipSnow: 0,
+      precipSand: 0
+    };
 
     // 3D パーティクル・環境粒子・ポップアップ
     this.initParticleAndPopupSystems();
@@ -814,6 +831,34 @@ export class Renderer3D {
       sprite.renderOrder = 1010;
       this.scene.add(sprite);
       this.popupPool.push(sprite);
+    }
+
+    // 4. 3D 天候パーティクル（雨・雷雨・雪・砂嵐：単一 InstancedMesh ゼロGC）
+    this.maxWeatherParticles = 320;
+    const weatherGeom = new THREE.BoxGeometry(0.055, 0.72, 0.055);
+    const weatherMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
+    });
+    this.weatherInstancedMesh = new THREE.InstancedMesh(weatherGeom, weatherMat, this.maxWeatherParticles);
+    this.weatherInstancedMesh.count = 0;
+    this.weatherInstancedMesh.visible = false;
+    this.weatherInstancedMesh.frustumCulled = false;
+    this.weatherInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.weatherInstancedMesh);
+
+    this.weatherSeeds = [];
+    for (let i = 0; i < this.maxWeatherParticles; i++) {
+      this.weatherSeeds.push({
+        ox: (Math.random() - 0.5) * 38,
+        oy: Math.random() * 20,
+        oz: (Math.random() - 0.5) * 38,
+        speed: 0.8 + Math.random() * 0.45,
+        phase: Math.random() * Math.PI * 2,
+        size: 0.75 + Math.random() * 0.55
+      });
     }
   }
 
@@ -1419,6 +1464,10 @@ export class Renderer3D {
     if (this.particleInstancedMesh) {
       this.particleInstancedMesh.count = 0;
     }
+    if (this.weatherInstancedMesh) {
+      this.weatherInstancedMesh.count = 0;
+      this.weatherInstancedMesh.visible = false;
+    }
     if (this.popupPool) {
       for (const sp of this.popupPool) sp.visible = false;
     }
@@ -1468,14 +1517,75 @@ export class Renderer3D {
     }
   }
 
-  // 昼夜サイクルとライティング・大気・シェーダー更新
-  updateLighting(world, dt) {
+  // 昼夜サイクルと天候ライティング・大気・シェーダー更新
+  updateLighting(world, dt, player = null) {
     this.currentWorld = world;
     const time = world.timeOfDay;
     const pX = this.player3D.root.position.x;
     const pZ = this.player3D.root.position.z;
 
     const cfg = interpolateDayNightConfig(time);
+
+    // プレイヤー現在地の有効天候に応じて環境パラメータを滑らかに補間
+    const effWeather = (world && world.getEffectiveWeather)
+      ? world.getEffectiveWeather(player ? player.x : undefined, player ? player.y : undefined)
+      : ((world && world.weather) || 'clear');
+
+    const wTargets = {
+      clear:     { sunMult: 1.00, fogNearMult: 1.00, fogFarMult: 1.00, cloudOpacity: 0.85, darkSkyMix: 0.00, fogTintMix: 0.00, snowSkyMix: 0.00, sandMix: 0.00, precipRain: 0.00, precipSnow: 0.00, precipSand: 0.00 },
+      cloudy:    { sunMult: 0.68, fogNearMult: 0.86, fogFarMult: 0.84, cloudOpacity: 0.96, darkSkyMix: 0.35, fogTintMix: 0.15, snowSkyMix: 0.00, sandMix: 0.00, precipRain: 0.00, precipSnow: 0.00, precipSand: 0.00 },
+      fog:       { sunMult: 0.72, fogNearMult: 0.30, fogFarMult: 0.42, cloudOpacity: 0.92, darkSkyMix: 0.15, fogTintMix: 0.72, snowSkyMix: 0.00, sandMix: 0.00, precipRain: 0.00, precipSnow: 0.00, precipSand: 0.00 },
+      rain:      { sunMult: 0.44, fogNearMult: 0.66, fogFarMult: 0.66, cloudOpacity: 1.00, darkSkyMix: 0.72, fogTintMix: 0.25, snowSkyMix: 0.00, sandMix: 0.00, precipRain: 0.85, precipSnow: 0.00, precipSand: 0.00 },
+      storm:     { sunMult: 0.26, fogNearMult: 0.48, fogFarMult: 0.52, cloudOpacity: 1.00, darkSkyMix: 0.92, fogTintMix: 0.18, snowSkyMix: 0.00, sandMix: 0.00, precipRain: 1.00, precipSnow: 0.00, precipSand: 0.00 },
+      snow:      { sunMult: 0.74, fogNearMult: 0.54, fogFarMult: 0.60, cloudOpacity: 0.95, darkSkyMix: 0.18, fogTintMix: 0.20, snowSkyMix: 0.65, sandMix: 0.00, precipRain: 0.00, precipSnow: 1.00, precipSand: 0.00 },
+      sandstorm: { sunMult: 0.56, fogNearMult: 0.32, fogFarMult: 0.44, cloudOpacity: 0.72, darkSkyMix: 0.10, fogTintMix: 0.00, snowSkyMix: 0.00, sandMix: 0.85, precipRain: 0.00, precipSnow: 0.00, precipSand: 1.00 }
+    }[effWeather] || { sunMult: 1.00, fogNearMult: 1.00, fogFarMult: 1.00, cloudOpacity: 0.85, darkSkyMix: 0, fogTintMix: 0, snowSkyMix: 0, sandMix: 0, precipRain: 0, precipSnow: 0, precipSand: 0 };
+
+    const wv = this._weatherVisual;
+    const damp = 1 - Math.exp(-1.6 * Math.min(dt || 0.016, 0.2));
+    for (const k in wTargets) {
+      wv[k] += (wTargets[k] - wv[k]) * damp;
+    }
+
+    // 時間帯ベースの空・霧・太陽色を天候で変調
+    if (wv.darkSkyMix > 0.005) {
+      _weatherColorTarget.setHex(0x3a4a62).lerp(_tmpColorA.setHex(0x111827), cfg.nightFactor);
+      cfg.skyColor.lerp(_weatherColorTarget, wv.darkSkyMix * 0.78);
+      cfg.fogColor.lerp(_weatherColorTarget, wv.darkSkyMix * 0.78);
+      _weatherColorTarget.setHex(0x243146).lerp(_tmpColorA.setHex(0x090d16), cfg.nightFactor);
+      cfg.zenithColor.lerp(_weatherColorTarget, wv.darkSkyMix * 0.82);
+      cfg.cloudColor.lerp(_tmpColorA.setHex(0x475569), wv.darkSkyMix * 0.75);
+    }
+    if (wv.fogTintMix > 0.005) {
+      _weatherColorTarget.setHex(0xcbd5e1).lerp(_tmpColorA.setHex(0x334155), cfg.nightFactor);
+      cfg.skyColor.lerp(_weatherColorTarget, wv.fogTintMix * 0.72);
+      cfg.fogColor.lerp(_weatherColorTarget, wv.fogTintMix * 0.86);
+      cfg.zenithColor.lerp(_weatherColorTarget, wv.fogTintMix * 0.55);
+    }
+    if (wv.snowSkyMix > 0.005) {
+      _weatherColorTarget.setHex(0xdbeafe).lerp(_tmpColorA.setHex(0x273549), cfg.nightFactor);
+      cfg.skyColor.lerp(_weatherColorTarget, wv.snowSkyMix * 0.65);
+      cfg.fogColor.lerp(_weatherColorTarget, wv.snowSkyMix * 0.72);
+      cfg.zenithColor.lerp(_weatherColorTarget, wv.snowSkyMix * 0.5);
+    }
+    if (wv.sandMix > 0.005) {
+      _weatherColorTarget.setHex(0xd4a36a).lerp(_tmpColorA.setHex(0x4a3520), cfg.nightFactor);
+      cfg.skyColor.lerp(_weatherColorTarget, wv.sandMix * 0.78);
+      cfg.fogColor.lerp(_weatherColorTarget, wv.sandMix * 0.88);
+      cfg.zenithColor.lerp(_weatherColorTarget, wv.sandMix * 0.62);
+    }
+
+    const lightningBoost = (effWeather === 'storm' && world.lightningFlash > 0) ? world.lightningFlash : 0;
+    if (lightningBoost > 0.01) {
+      _weatherColorTarget.setHex(0xdbeafe);
+      cfg.skyColor.lerp(_weatherColorTarget, lightningBoost * 0.55);
+      cfg.fogColor.lerp(_weatherColorTarget, lightningBoost * 0.42);
+    }
+
+    cfg.fogNear *= wv.fogNearMult;
+    cfg.fogFar *= wv.fogFarMult;
+    const overcastCover = Math.min(1, wv.darkSkyMix + wv.fogTintMix * 0.85 + wv.snowSkyMix * 0.7 + wv.sandMix * 0.85);
+    cfg.starOpacity *= Math.max(0, 1 - overcastCover * 0.95);
 
     if (this.skyDomeGroup) {
       this.skyDomeGroup.position.set(pX, 0, pZ);
@@ -1500,7 +1610,7 @@ export class Renderer3D {
       this.skyUniforms.uHorizonColor.value.copy(cfg.skyColor);
       this.skyUniforms.uSunDir.value.set(sunX, sunY, sunZ).normalize();
       this.skyUniforms.uSunColor.value.copy(cfg.sunColor);
-      this.skyUniforms.uSunGlow.value = Math.max(0.0, Math.min(1.0, (sunY + 15) / 45));
+      this.skyUniforms.uSunGlow.value = Math.max(0.0, Math.min(1.0, (sunY + 15) / 45)) * wv.sunMult;
     }
 
     if (this.sunGroup) {
@@ -1508,22 +1618,23 @@ export class Renderer3D {
       this.sunGroup.lookAt(pX, 0, pZ);
       this.sunMat.color.copy(cfg.sunColor);
       this.sunHaloMat.color.copy(cfg.sunColor);
-      this.sunGroup.visible = (sunY > -14);
+      this.sunGroup.visible = (sunY > -14) && (overcastCover < 0.65);
     }
 
     if (this.moonGroup) {
       this.moonGroup.position.set(moonX, moonY, moonZ);
       this.moonGroup.lookAt(pX, 0, pZ);
-      this.moonGroup.visible = (moonY > -14);
+      this.moonGroup.visible = (moonY > -14) && (overcastCover < 0.72);
     }
 
-    // 3D 雲のドリフト & 時間帯色調
+    // 3D 雲のドリフト & 時間帯・天候色調
     if (this.clouds && this.cloudMat) {
       this.cloudMat.color.copy(cfg.cloudColor);
-      this.cloudMat.opacity = 0.85 - cfg.nightFactor * 0.28;
+      this.cloudMat.opacity = Math.min(0.96, wv.cloudOpacity - cfg.nightFactor * 0.22);
+      const windSpeed = world.windStrength || 1.0;
       for (let i = 0; i < this.clouds.length; i++) {
         const c = this.clouds[i];
-        c.position.x += c.userData.speed * dt;
+        c.position.x += c.userData.speed * windSpeed * dt;
         if (c.position.x > 180) c.position.x = -180;
       }
     }
@@ -1539,15 +1650,15 @@ export class Renderer3D {
     this.sunLight.target.position.set(pX, 0, pZ);
     this.sunLight.target.updateMatrixWorld();
     this.sunLight.color.copy(cfg.sunColor);
-    this.sunLight.intensity = cfg.sunIntensity;
-    this.sunLight.castShadow = (!this.isSoftwareGl && sunY > -2.0 && cfg.sunIntensity > 0.15);
+    this.sunLight.intensity = cfg.sunIntensity * wv.sunMult + lightningBoost * 1.8;
+    this.sunLight.castShadow = (!this.isSoftwareGl && sunY > -2.0 && this.sunLight.intensity > 0.22);
 
     // 逆光側のクール・リム／フィルライト
     if (this.fillLight) {
       this.fillLight.position.set(pX - sunX * 0.45, 22, pZ - sunZ * 0.45);
       this.fillLight.target.position.set(pX, 0, pZ);
       this.fillLight.target.updateMatrixWorld();
-      this.fillLight.intensity = 0.18 * (1 - cfg.nightFactor * 0.45);
+      this.fillLight.intensity = 0.18 * (1 - cfg.nightFactor * 0.45) * Math.max(0.5, wv.sunMult);
     }
 
     // 月光
@@ -1555,15 +1666,15 @@ export class Renderer3D {
     this.moonLight.target.position.set(pX, 0, pZ);
     this.moonLight.target.updateMatrixWorld();
     this.moonLight.color.copy(cfg.moonColor);
-    this.moonLight.intensity = cfg.moonIntensity;
+    this.moonLight.intensity = cfg.moonIntensity * (1 - overcastCover * 0.45);
 
     // 環境光・半球光・IBL強度
     this.ambientLight.color.copy(cfg.ambientColor);
-    this.ambientLight.intensity = cfg.ambientIntensity;
+    this.ambientLight.intensity = cfg.ambientIntensity + lightningBoost * 0.95;
     this.hemiLight.color.copy(cfg.hemiSkyColor);
     this.hemiLight.groundColor.copy(cfg.hemiGroundColor);
-    this.hemiLight.intensity = cfg.hemiIntensity;
-    this.scene.environmentIntensity = cfg.envIntensity;
+    this.hemiLight.intensity = cfg.hemiIntensity * (0.72 + 0.28 * wv.sunMult) + lightningBoost * 0.65;
+    this.scene.environmentIntensity = cfg.envIntensity * (0.65 + 0.35 * wv.sunMult);
 
     this.scene.background.copy(cfg.skyColor);
     this.scene.fog.color.copy(cfg.fogColor);
@@ -1571,7 +1682,7 @@ export class Renderer3D {
     this.scene.fog.far = cfg.fogFar;
 
     if (this.playerNightLight) {
-      this.playerNightLight.intensity = cfg.nightFactor * 0.85;
+      this.playerNightLight.intensity = Math.max(cfg.nightFactor * 0.85, overcastCover * 0.35);
       this.playerNightLight.color.setHex(0xa8ccf5);
       this.playerNightLight.distance = 24;
     }
@@ -1583,14 +1694,16 @@ export class Renderer3D {
 
     // 海面波と法線スクロール & 草の風シェーダー更新
     if (this.oceanMesh) {
-      this.oceanMesh.position.y = 0.06 + Math.sin(performance.now() * 0.0015) * 0.05;
+      const waveAmp = 0.05 * (world.windStrength || 1.0);
+      this.oceanMesh.position.y = 0.06 + Math.sin(performance.now() * 0.0015 * (world.windStrength || 1.0)) * waveAmp;
     }
     if (this.oceanUniforms) {
-      this.oceanUniforms.uTime.value += dt;
+      this.oceanUniforms.uTime.value += dt * (0.85 + 0.35 * (world.windStrength || 1.0));
     }
     if (this.waterNormalTex) {
-      this.waterNormalTex.offset.x = (this.waterNormalTex.offset.x + dt * 0.028) % 1;
-      this.waterNormalTex.offset.y = (this.waterNormalTex.offset.y + dt * 0.018) % 1;
+      const ws = world.windStrength || 1.0;
+      this.waterNormalTex.offset.x = (this.waterNormalTex.offset.x + dt * 0.028 * ws) % 1;
+      this.waterNormalTex.offset.y = (this.waterNormalTex.offset.y + dt * 0.018 * ws) % 1;
     }
     if (this.grassUniforms) {
       this.grassUniforms.uWindTime.value = world.windTime || performance.now() * 0.0015;
@@ -1786,6 +1899,8 @@ export class Renderer3D {
           mesh = createBushModel(res.hasBerries);
         } else if (res.type && res.type.startsWith('wild_')) {
           mesh = createWildCropModel(res.type, res.seed);
+        } else {
+          mesh = createBiomeNodeModel(res.type, res.seed || 0);
         }
         if (!mesh) continue;
 
@@ -1893,7 +2008,9 @@ export class Renderer3D {
         const nearLight = (dx * dx + dy * dy) < LIGHT_DIST_SQ;
         mesh.light.visible = nearLight;
         if (nearLight) {
-          mesh.light.intensity = (b.type === 'campfire' ? 2.6 : 1.9) + Math.sin(now * 0.01 + b.y) * 0.45;
+          const baseInt = b.type === 'campfire' ? 2.6 : (b.type === 'glow_lantern' ? 2.3 : 1.9);
+          const amp = b.type === 'glow_lantern' ? 0.25 : 0.45;
+          mesh.light.intensity = baseInt + Math.sin(now * 0.01 + b.y) * amp;
         }
       }
 
@@ -2157,6 +2274,92 @@ export class Renderer3D {
     this.ambientInstancedMesh.instanceMatrix.needsUpdate = true;
     if (this.ambientInstancedMesh.instanceColor) {
       this.ambientInstancedMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // 天候パーティクル（雨・雷雨・雪・砂嵐）のゼロGC更新
+  updateWeatherParticles(world, player, dt) {
+    if (!this.weatherInstancedMesh || !player) return;
+
+    const wv = this._weatherVisual;
+    const maxIntensity = Math.max(wv.precipRain, wv.precipSnow, wv.precipSand);
+    if (maxIntensity < 0.03) {
+      this.weatherInstancedMesh.visible = false;
+      this.weatherInstancedMesh.count = 0;
+      return;
+    }
+
+    const activeCount = Math.min(this.maxWeatherParticles, Math.max(1, Math.floor(this.maxWeatherParticles * maxIntensity)));
+    this.weatherInstancedMesh.visible = true;
+    this.weatherInstancedMesh.count = activeCount;
+
+    const px = player.x * WORLD_SCALE;
+    const pz = player.y * WORLD_SCALE;
+    const baseY = this.getTerrainHeight(player.x, player.y, world);
+    const now = performance.now() * 0.001;
+    const stepDt = Math.min(dt || 0.016, 0.1);
+
+    const mode = wv.precipSand >= wv.precipRain && wv.precipSand >= wv.precipSnow
+      ? 'sand'
+      : (wv.precipSnow >= wv.precipRain ? 'snow' : 'rain');
+
+    if (mode === 'rain') {
+      const windTilt = (world && world.windStrength > 1.8) ? 0.24 : 0.09;
+      _tmpEuler.set(0, 0, windTilt);
+      _tmpQuat.setFromEuler(_tmpEuler);
+      this.weatherInstancedMesh.material.opacity = 0.62;
+    } else if (mode === 'snow') {
+      _tmpQuat.identity();
+      this.weatherInstancedMesh.material.opacity = 0.82;
+    } else {
+      _tmpEuler.set(0, 0, Math.PI * 0.42);
+      _tmpQuat.setFromEuler(_tmpEuler);
+      this.weatherInstancedMesh.material.opacity = 0.58;
+    }
+
+    for (let i = 0; i < activeCount; i++) {
+      const s = this.weatherSeeds[i];
+
+      if (mode === 'rain') {
+        const fallSpeed = 24 * s.speed;
+        const windDrift = (world && world.windStrength > 1.8) ? 7.5 : 2.2;
+        s.oy -= fallSpeed * stepDt;
+        s.ox += windDrift * stepDt;
+        if (s.oy < -1) s.oy += 21;
+        if (s.ox > 19) s.ox -= 38;
+        _tmpVec3.set(px + s.ox, baseY + s.oy, pz + s.oz);
+        _tmpScale.set(0.7, 1.15 * s.size, 0.7);
+        _tmpInstColor.setHex(i % 2 === 0 ? 0xbae6fd : 0x93c5fd);
+      } else if (mode === 'snow') {
+        s.oy -= 3.8 * s.speed * stepDt;
+        s.ox += Math.sin(now * 1.5 + s.phase) * 1.4 * stepDt;
+        s.oz += Math.cos(now * 1.2 + s.phase) * 1.1 * stepDt;
+        if (s.oy < -1) s.oy += 21;
+        if (s.ox > 19) s.ox -= 38;
+        if (s.ox < -19) s.ox += 38;
+        _tmpVec3.set(px + s.ox, baseY + s.oy, pz + s.oz);
+        _tmpScale.set(2.3 * s.size, 0.16 * s.size, 2.3 * s.size);
+        _tmpInstColor.setHex(i % 3 === 0 ? 0xe0f2fe : 0xf8fafc);
+      } else {
+        // 砂嵐（高速の横風＋砂塵）
+        s.ox += 21 * s.speed * stepDt;
+        s.oy -= 1.8 * s.speed * stepDt;
+        s.oz += Math.sin(now * 3.0 + s.phase) * 2.5 * stepDt;
+        if (s.ox > 19) s.ox -= 38;
+        if (s.oy < 0) s.oy += 14;
+        _tmpVec3.set(px + s.ox, baseY + s.oy, pz + s.oz);
+        _tmpScale.set(1.6 * s.size, 0.35 * s.size, 1.6 * s.size);
+        _tmpInstColor.setHex(i % 2 === 0 ? 0xe6b87d : 0xd99b52);
+      }
+
+      _tmpMat4.compose(_tmpVec3, _tmpQuat, _tmpScale);
+      this.weatherInstancedMesh.setMatrixAt(i, _tmpMat4);
+      this.weatherInstancedMesh.setColorAt(i, _tmpInstColor);
+    }
+
+    this.weatherInstancedMesh.instanceMatrix.needsUpdate = true;
+    if (this.weatherInstancedMesh.instanceColor) {
+      this.weatherInstancedMesh.instanceColor.needsUpdate = true;
     }
   }
 

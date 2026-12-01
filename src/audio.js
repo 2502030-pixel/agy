@@ -219,6 +219,13 @@ class SoundManager {
     this.playNoise(0.16, 0.22, 700);
     this.playTone(140, 'sawtooth', 0.12, 0.1, 80);
   }
+
+  // 雷鳴（嵐の天気用）
+  thunder() {
+    this.playNoise(0.85, 0.22, 320);
+    this.playTone(88, 'triangle', 0.65, 0.16, 32);
+    setTimeout(() => this.playNoise(0.55, 0.12, 220), 180);
+  }
 }
 
 export const sound = new SoundManager();

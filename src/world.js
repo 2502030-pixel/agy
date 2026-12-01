@@ -51,6 +51,16 @@ const BIOME_PALETTE = {
   [BIOMES.VOLCANIC]: '#3e2e36'
 };
 
+export const WEATHER_INFO = {
+  clear: { id: 'clear', name: '快晴', icon: '☀️' },
+  cloudy: { id: 'cloudy', name: '曇り', icon: '☁️' },
+  rain: { id: 'rain', name: '雨', icon: '🌧️' },
+  storm: { id: 'storm', name: '雷雨', icon: '⛈️' },
+  snow: { id: 'snow', name: '雪', icon: '❄️' },
+  fog: { id: 'fog', name: '濃霧', icon: '🌫️' },
+  sandstorm: { id: 'sandstorm', name: '砂嵐', icon: '🌪️' }
+};
+
 export class World {
   constructor() {
     this.width = WORLD_WIDTH;
@@ -61,6 +71,13 @@ export class World {
     this.dayCount = 1;
     this.timeSpeed = 0.035;
     this.windTime = 0;
+    this.weather = 'clear';
+    this.weatherTimer = 30 + Math.random() * 30;
+    this.windStrength = 1.0;
+    this.lightningTimer = 5;
+    this.lightningFlash = 0;
+    this._justFlashedLightning = false;
+    this.setWeather(this.pickNextWeather(false), 24 + Math.random() * 26);
 
     // 空間ハッシュ（近傍リソース高速検索用）
     this._bucketSize = TILE_SIZE * 4;
@@ -369,6 +386,21 @@ export class World {
       });
     };
 
+    const pushBiomeNode = (wx, wy, nodeType, radius = 14, maxHp = 8) => {
+      this.resources.push({
+        id: idCounter++,
+        type: nodeType,
+        x: wx,
+        y: wy,
+        radius,
+        maxHp,
+        hp: maxHp,
+        shake: 0,
+        swayOffset: Math.random() * Math.PI * 2,
+        seed: Math.random()
+      });
+    };
+
     for (let y = 3; y < this.height - 3; y++) {
       for (let x = 3; x < this.width - 3; x++) {
         const tile = this.getTile(x, y);
@@ -379,6 +411,7 @@ export class World {
         if (tile === BIOMES.FOREST) {
           if (r < 0.24) pushTree(wx, wy, 'normal');
           else if (r < 0.32) pushBush(wx, wy);
+          else if (r < 0.365) pushBiomeNode(wx, wy, 'mushroom_patch', 15, 6);
         } else if (tile === BIOMES.GRASS) {
           if (r < 0.08) pushTree(wx, wy, 'normal');
           else if (r < 0.14) pushRock(wx, wy, false, 'normal', 19);
@@ -386,14 +419,19 @@ export class World {
           else if (r < 0.24) {
             const cropTypes = ['wild_wheat', 'wild_carrot', 'wild_tomato', 'wild_potato'];
             pushWildCrop(wx, wy, cropTypes[Math.floor(Math.random() * cropTypes.length)]);
+          } else if (r < 0.28) {
+            pushBiomeNode(wx, wy, 'herb_patch', 15, 6);
           }
         } else if (tile === BIOMES.MOUNTAIN) {
           if (r < 0.23) {
             pushRock(wx, wy, Math.random() < 0.42, 'normal', 20);
+          } else if (r < 0.32) {
+            pushBiomeNode(wx, wy, 'crystal_node', 17, 42);
           }
         } else if (tile === BIOMES.SAND) {
           if (r < 0.04) pushTree(wx, wy, 'palm');
           else if (r < 0.07) pushRock(wx, wy, false, 'sandstone', 15);
+          else if (r < 0.115) pushBiomeNode(wx, wy, 'seashell', 14, 6);
         } else if (tile === BIOMES.DESERT) {
           if (r < 0.075) {
             this.resources.push({
@@ -409,32 +447,98 @@ export class World {
             });
           } else if (r < 0.13) {
             pushRock(wx, wy, false, 'sandstone', 18);
+          } else if (r < 0.17) {
+            pushBiomeNode(wx, wy, 'amber_node', 17, 35);
           }
         } else if (tile === BIOMES.SAVANNA) {
           if (r < 0.075) pushTree(wx, wy, 'acacia');
           else if (r < 0.115) pushRock(wx, wy, false, 'sandstone', 18);
           else if (r < 0.165) pushWildCrop(wx, wy, Math.random() < 0.7 ? 'wild_wheat' : 'wild_carrot');
           else if (r < 0.195) pushBush(wx, wy);
+          else if (r < 0.235) pushBiomeNode(wx, wy, 'spice_plant', 15, 6);
         } else if (tile === BIOMES.SWAMP) {
           if (r < 0.15) pushTree(wx, wy, 'swamp');
           else if (r < 0.21) pushBush(wx, wy);
           else if (r < 0.26) pushWildCrop(wx, wy, Math.random() < 0.5 ? 'wild_tomato' : 'wild_potato');
+          else if (r < 0.305) pushBiomeNode(wx, wy, 'glow_mushroom_patch', 15, 6);
         } else if (tile === BIOMES.AUTUMN_FOREST) {
           if (r < 0.22) pushTree(wx, wy, 'autumn');
           else if (r < 0.29) pushBush(wx, wy);
           else if (r < 0.335) pushWildCrop(wx, wy, Math.random() < 0.5 ? 'wild_carrot' : 'wild_wheat');
+          else if (r < 0.375) pushBiomeNode(wx, wy, 'chestnut_pile', 15, 6);
         } else if (tile === BIOMES.SNOW) {
           if (r < 0.14) pushTree(wx, wy, 'snow');
           else if (r < 0.21) pushRock(wx, wy, false, 'ice', 19);
           else if (r < 0.26) pushRock(wx, wy, true, 'ice', 20);
+          else if (r < 0.305) pushBiomeNode(wx, wy, 'ice_crystal_node', 17, 38);
         } else if (tile === BIOMES.VOLCANIC) {
           if (r < 0.13) pushRock(wx, wy, true, 'volcanic', 21);
           else if (r < 0.25) pushRock(wx, wy, false, 'volcanic', 19);
           else if (r < 0.31) pushTree(wx, wy, 'dead');
+          else if (r < 0.355) pushBiomeNode(wx, wy, 'magma_node', 18, 50);
         }
       }
     }
     this.rebuildResourceBuckets();
+  }
+
+  getEffectiveWeather(worldX, worldY) {
+    if (typeof worldX === 'number' && typeof worldY === 'number') {
+      const tx = Math.floor(worldX / TILE_SIZE);
+      const ty = Math.floor(worldY / TILE_SIZE);
+      const biome = this.getTile(tx, ty);
+      if (biome === BIOMES.DESERT && (this.weather === 'rain' || this.weather === 'storm' || this.weather === 'snow')) {
+        return 'sandstorm';
+      }
+      if (biome === BIOMES.SNOW && (this.weather === 'rain' || this.weather === 'storm')) {
+        return 'snow';
+      }
+    }
+    return this.weather || 'clear';
+  }
+
+  getWeatherInfo(worldX, worldY) {
+    const id = this.getEffectiveWeather(worldX, worldY);
+    return WEATHER_INFO[id] || WEATHER_INFO.clear;
+  }
+
+  pickNextWeather(excludeCurrent = true) {
+    const candidates = [
+      { id: 'clear', weight: 24 },
+      { id: 'cloudy', weight: 20 },
+      { id: 'rain', weight: 20 },
+      { id: 'storm', weight: 12 },
+      { id: 'snow', weight: 12 },
+      { id: 'fog', weight: 12 }
+    ].filter((c) => !excludeCurrent || c.id !== this.weather);
+
+    let totalWeight = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      totalWeight += candidates[i].weight;
+    }
+
+    let roll = Math.random() * totalWeight;
+    for (let i = 0; i < candidates.length; i++) {
+      roll -= candidates[i].weight;
+      if (roll <= 0) return candidates[i].id;
+    }
+    return candidates[candidates.length - 1].id;
+  }
+
+  setWeather(nextWeather, duration = null) {
+    this.weather = WEATHER_INFO[nextWeather] ? nextWeather : 'clear';
+    if (typeof duration === 'number' && duration > 0) {
+      this.weatherTimer = duration;
+    } else if (this.weather === 'storm') {
+      this.weatherTimer = 25 + Math.random() * 25;
+    } else if (this.weather === 'rain' || this.weather === 'snow' || this.weather === 'fog') {
+      this.weatherTimer = 32 + Math.random() * 30;
+    } else {
+      this.weatherTimer = 35 + Math.random() * 35;
+    }
+    if (this.weather === 'storm') {
+      this.lightningTimer = 2.0 + Math.random() * 4.0;
+    }
   }
 
   update(dt) {
@@ -444,7 +548,29 @@ export class World {
       this.dayCount++;
     }
 
-    this.windTime += dt * 1.8;
+    // 天候サイクル・風速・雷フラッシュ更新
+    this.weatherTimer -= dt;
+    if (this.weatherTimer <= 0) {
+      this.setWeather(this.pickNextWeather());
+    }
+
+    const targetWind = this.weather === 'storm'
+      ? 2.35
+      : (this.weather === 'rain' || this.weather === 'snow'
+        ? 1.48
+        : (this.weather === 'cloudy' ? 1.2 : (this.weather === 'fog' ? 0.65 : 1.0)));
+    this.windStrength += (targetWind - this.windStrength) * Math.min(1, dt * 1.4);
+    this.windTime += dt * 1.8 * this.windStrength;
+
+    this.lightningFlash = Math.max(0, this.lightningFlash - dt * 4.5);
+    if (this.weather === 'storm') {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningFlash = 1.0;
+        this.lightningTimer = 6.5 + Math.random() * 11.5;
+        this._justFlashedLightning = true;
+      }
+    }
 
     for (const res of this.resources) {
       if (res.shake > 0) {

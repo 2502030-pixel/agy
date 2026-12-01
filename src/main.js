@@ -96,7 +96,13 @@ class Game {
     this.timeDisplay = document.getElementById('time-display');
     this.biomeIcon = document.getElementById('biome-icon');
     this.biomeName = document.getElementById('biome-name');
+    this.weatherDisplay = document.getElementById('weather-display');
+    this.weatherIcon = document.getElementById('weather-icon');
+    this.weatherName = document.getElementById('weather-name');
     this.currentTimePhaseId = null;
+    this.currentWeatherHudId = null;
+    this.lastAnnouncedWeather = 'clear';
+    this.rainWaterTimer = 0;
     this.lastAnnouncedKey = null;
     this.lastAnnouncedPhase = null;
     this.questText = document.getElementById('quest-text');
@@ -186,6 +192,9 @@ class Game {
     // プレイヤー初期スポーン位置（平原または森林の陸地）
     const spawn = this.findSafeSpawnPoint();
     this.player = new Player(spawn.x, spawn.y);
+    this.lastAnnouncedWeather = this.world.getEffectiveWeather
+      ? this.world.getEffectiveWeather(this.player.x, this.player.y)
+      : (this.world.weather || 'clear');
 
     // 野生動物のスポーン
     for (let i = 0; i < 34; i++) {
@@ -404,7 +413,16 @@ class Game {
       for (let i = 0; i < nearbyRes.length; i++) {
         const res = nearbyRes[i];
         if (res.hp <= 0) continue;
-        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
+        if (
+          res.type === 'tree' ||
+          res.type === 'rock' ||
+          res.type === 'iron_rock' ||
+          res.type === 'cactus' ||
+          res.type === 'crystal_node' ||
+          res.type === 'amber_node' ||
+          res.type === 'ice_crystal_node' ||
+          res.type === 'magma_node'
+        ) {
           const resRadius = res.type === 'tree' ? 16 : (res.type === 'cactus' ? 17 : 18);
           if (Math.hypot(placeX - res.x, placeY - res.y) < resRadius + 16) {
             return false;
@@ -475,6 +493,7 @@ class Game {
       workbench: 'workbench',
       campfire: 'campfire',
       torch: 'torch',
+      glow_lantern: 'glow_lantern',
       chest: 'chest'
     };
 
@@ -1943,7 +1962,9 @@ class Game {
     this.player.isFishing = true;
 
     if (this.fishing.state === 'waiting') {
-      this.fishing.waitTimer -= dt;
+      const fishWeather = this.world.getEffectiveWeather ? this.world.getEffectiveWeather(this.player.x, this.player.y) : this.world.weather;
+      const weatherFishMult = (fishWeather === 'rain' || fishWeather === 'storm') ? 1.35 : 1.0;
+      this.fishing.waitTimer -= dt * weatherFishMult;
       this.fishing.rippleTimer += dt;
       if (this.fishing.rippleTimer >= 0.7) {
         this.fishing.rippleTimer = 0;
@@ -2064,6 +2085,9 @@ class Game {
       }
 
       this.entities.enemies = [];
+      if (this.world.setWeather && this.world.pickNextWeather) {
+        this.world.setWeather(this.world.pickNextWeather(false));
+      }
       this.saveGame(true);
       this.updateHUD();
 
@@ -2182,7 +2206,9 @@ class Game {
         resources: (this.world.resources || []).map(r => ({ ...r })),
         timeOfDay: this.world.timeOfDay,
         dayCount: this.world.dayCount,
-        windTime: this.world.windTime
+        windTime: this.world.windTime,
+        weather: this.world.weather,
+        weatherTimer: this.world.weatherTimer
       },
       player: {
         x: this.player.x,
@@ -2291,6 +2317,10 @@ class Game {
     this.world.timeOfDay = typeof data.world.timeOfDay === 'number' ? data.world.timeOfDay : 8.5;
     this.world.dayCount = data.world.dayCount || 1;
     this.world.windTime = data.world.windTime || 0;
+    if (data.world.weather && this.world.setWeather) {
+      this.world.setWeather(data.world.weather, data.world.weatherTimer);
+    }
+    this.lastAnnouncedWeather = this.world.getEffectiveWeather ? this.world.getEffectiveWeather(pData.x, pData.y) : this.world.weather;
     this.world.preRenderMinimap();
     this.renderer3d.rebuildIsland(this.world);
 
@@ -2420,6 +2450,10 @@ class Game {
     this.fishingStats = { caughtCount: 0 };
     this.lastAnnouncedKey = null;
     this.lastAnnouncedPhase = null;
+    this.lastAnnouncedWeather = this.world.getEffectiveWeather
+      ? this.world.getEffectiveWeather(this.player.x, this.player.y)
+      : (this.world.weather || 'clear');
+    this.rainWaterTimer = 0;
     this.enemySpawnTimer = 0;
     this.animalSpawnTimer = 0;
     this.autoSaveTimer = 0;
@@ -2610,6 +2644,59 @@ class Game {
     this.calculateCameraRelativeMovement();
 
     this.world.update(dt);
+
+    // 天候効果（雷鳴・雨による自動水やり・水分/砂嵐影響・天気変化通知）
+    const effWeather = this.world.getEffectiveWeather
+      ? this.world.getEffectiveWeather(this.player.x, this.player.y)
+      : (this.world.weather || 'clear');
+
+    if (this.world._justFlashedLightning) {
+      this.world._justFlashedLightning = false;
+      if (effWeather === 'storm') {
+        sound.thunder();
+        this.triggerScreenShake(2.5);
+      }
+    }
+
+    if (this.world.weather === 'rain' || this.world.weather === 'storm') {
+      this.rainWaterTimer += dt;
+      if (this.rainWaterTimer >= 2.0) {
+        this.rainWaterTimer = 0;
+        for (let i = 0; i < this.entities.buildings.length; i++) {
+          const b = this.entities.buildings[i];
+          if (b.type === 'farmland') {
+            const bBiome = this.world.getBiomeAtWorld ? this.world.getBiomeAtWorld(b.x, b.y) : null;
+            if (!bBiome || bBiome.id !== BIOMES.DESERT) {
+              b.watered = true;
+              b.waterTimer = Math.max(b.waterTimer || 0, 45);
+            }
+          }
+        }
+      }
+    }
+
+    if (effWeather === 'rain' || effWeather === 'storm') {
+      this.player.thirst = Math.min(this.player.maxThirst, this.player.thirst + 1.0 * dt);
+    } else if (effWeather === 'sandstorm') {
+      this.player.thirst = Math.max(0, this.player.thirst - 0.5 * dt);
+    }
+
+    if (this.lastAnnouncedWeather !== effWeather) {
+      this.lastAnnouncedWeather = effWeather;
+      const wNotices = {
+        clear: '☀️ 空が晴れ渡りました',
+        cloudy: '☁️ 雲が広がってきました',
+        rain: '🌧️ 雨が降り始めました（畑が自動で潤います）',
+        storm: '⛈️ 激しい雷雨になりました！落雷にご注意ください',
+        snow: '❄️ 雪が降り始めました',
+        fog: '🌫️ 深い霧が立ち込めています',
+        sandstorm: '🌪️ 砂漠で砂嵐が発生しました！水分消費にご注意ください'
+      };
+      if (wNotices[effWeather]) {
+        this.showToast(wNotices[effWeather]);
+      }
+    }
+
     this.player.update(dt, this.input, this.world, this.entities.buildings);
     this.updateCooking(dt);
     this.updateFishing(dt);
@@ -2763,6 +2850,16 @@ class Game {
       this.biomeName.textContent = biomeInfo.name;
     }
 
+    if (this.weatherIcon && this.weatherName && this.world.getWeatherInfo) {
+      const wInfo = this.world.getWeatherInfo(this.player.x, this.player.y);
+      this.weatherIcon.textContent = wInfo.icon;
+      this.weatherName.textContent = wInfo.name;
+      if (this.weatherDisplay && this.currentWeatherHudId !== wInfo.id) {
+        this.weatherDisplay.className = `hud-pill weather-${wInfo.id}`;
+        this.currentWeatherHudId = wInfo.id;
+      }
+    }
+
     // ミニマップ描画
     this.world.renderMinimap(this.minimapCanvas, this.player.x, this.player.y);
   }
@@ -2797,8 +2894,8 @@ class Game {
 
   // 3D レンダリング
   render(dt) {
-    // 昼夜ライティング
-    this.renderer3d.updateLighting(this.world, dt);
+    // 昼夜＋天候ライティング
+    this.renderer3d.updateLighting(this.world, dt, this.player);
 
     // 二人称カメラ更新（観察者の目線からプレイヤーを見つめる）
     this.renderer3d.updateSecondPersonCamera(this.player, this.entities.enemies, this.entities.animals, dt);
@@ -2821,8 +2918,9 @@ class Game {
     // ドロップアイテムの同期
     this.renderer3d.syncDroppedItems(this.entities.droppedItems, this.world, dt);
 
-    // 3D パーティクル・環境光塵/ホタル・ポップアップテキストの同期
+    // 3D パーティクル・天候パーティクル・環境光塵/ホタル・ポップアップテキストの同期
     this.renderer3d.syncParticles(this.entities.particles, this.world);
+    this.renderer3d.updateWeatherParticles(this.world, this.player, dt);
     this.renderer3d.updateAmbientParticles(this.world, this.player, dt);
     this.renderer3d.syncPopups(this.entities.popups, this.world);
 

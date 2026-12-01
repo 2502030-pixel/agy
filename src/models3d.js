@@ -263,6 +263,25 @@ export const materials = {
   zombiePants: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, flatShading: true }),
   zombieEye: new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 2.8 }),
 
+  // バイオーム特産品・宝石・結晶マテリアル
+  seashellPearl: new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.25, metalness: 0.08, clearcoat: 0.9, clearcoatRoughness: 0.12 }),
+  seashellPink: new THREE.MeshPhysicalMaterial({ color: 0xfbcfe8, roughness: 0.3, clearcoat: 0.75 }),
+  herbLeaf: new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.58, flatShading: true }),
+  herbFlower: new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.25, roughness: 0.4 }),
+  mushroomCap: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65, flatShading: true }),
+  mushroomStem: new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 }),
+  glowMushroomCap: new THREE.MeshPhysicalMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.5, roughness: 0.25, clearcoat: 0.8 }),
+  glowMushroomStem: new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x0891b2, emissiveIntensity: 0.45, roughness: 0.6 }),
+  quartzCrystal: new THREE.MeshPhysicalMaterial({ color: 0xe9d5ff, emissive: 0x7e22ce, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.1, clearcoat: 1.0, clearcoatRoughness: 0.08, flatShading: true }),
+  desertAmber: new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.4, roughness: 0.14, metalness: 0.08, clearcoat: 1.0, flatShading: true }),
+  spicePod: new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.52, flatShading: true }),
+  chestnutShell: new THREE.MeshStandardMaterial({ color: 0x5b2810, roughness: 0.48, flatShading: true }),
+  chestnutBur: new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.9, flatShading: true }),
+  crystalBlade: new THREE.MeshPhysicalMaterial({ color: 0xc4b5fd, emissive: 0x6d28d9, emissiveIntensity: 0.35, metalness: 0.35, roughness: 0.14, clearcoat: 1.0, envMapIntensity: 1.6 }),
+  frostBlade: new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.4, metalness: 0.3, roughness: 0.12, clearcoat: 1.0, envMapIntensity: 1.6 }),
+  magmaBlade: new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xff3b00, emissiveIntensity: 1.35, metalness: 0.45, roughness: 0.28 }),
+  lanternGlass: new THREE.MeshPhysicalMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.9, roughness: 0.12, transparent: true, opacity: 0.85, clearcoat: 1.0 }),
+
   // 守護精霊（完全非表示・無効化）
   spiritCore: new THREE.MeshBasicMaterial({ visible: false }),
   spiritRing: new THREE.MeshBasicMaterial({ visible: false }),
@@ -460,10 +479,11 @@ export function createPlayerModel() {
 export function createHeldToolMesh(itemId) {
   const group = new THREE.Group();
 
-  if (itemId === 'wooden_axe' || itemId === 'stone_axe') {
+  if (itemId === 'wooden_axe' || itemId === 'stone_axe' || itemId === 'magma_axe') {
     // 斧
+    const handleMat = itemId === 'magma_axe' ? materials.ironDark : materials.wood;
     const handleGeom = new THREE.CylinderGeometry(0.035, 0.045, 0.95, 6);
-    const handle = new THREE.Mesh(handleGeom, materials.wood);
+    const handle = new THREE.Mesh(handleGeom, handleMat);
     handle.position.y = 0.25;
     group.add(handle);
 
@@ -474,7 +494,9 @@ export function createHeldToolMesh(itemId) {
     group.add(grip);
 
     // 斧頭部
-    const mat = (itemId === 'wooden_axe') ? materials.woodPlank : materials.rock;
+    const mat = itemId === 'wooden_axe'
+      ? materials.woodPlank
+      : (itemId === 'magma_axe' ? materials.magmaBlade : materials.rock);
     const bladeGeom = new THREE.BoxGeometry(0.28, 0.32, 0.08);
     const blade = new THREE.Mesh(bladeGeom, mat);
     blade.position.set(0.14, 0.62, 0);
@@ -489,10 +511,11 @@ export function createHeldToolMesh(itemId) {
     edge.position.set(0.28, 0.62, 0);
     group.add(edge);
 
-  } else if (itemId === 'wooden_pickaxe' || itemId === 'stone_pickaxe') {
+  } else if (itemId === 'wooden_pickaxe' || itemId === 'stone_pickaxe' || itemId === 'crystal_pickaxe' || itemId === 'magma_pickaxe') {
     // ツルハシ
+    const handleMat = (itemId === 'crystal_pickaxe' || itemId === 'magma_pickaxe') ? materials.ironDark : materials.wood;
     const handleGeom = new THREE.CylinderGeometry(0.035, 0.045, 1.0, 6);
-    const handle = new THREE.Mesh(handleGeom, materials.wood);
+    const handle = new THREE.Mesh(handleGeom, handleMat);
     handle.position.y = 0.25;
     group.add(handle);
 
@@ -501,7 +524,11 @@ export function createHeldToolMesh(itemId) {
     grip.position.y = 0.05;
     group.add(grip);
 
-    const mat = (itemId === 'wooden_pickaxe') ? materials.woodPlank : materials.rock;
+    const mat = itemId === 'wooden_pickaxe'
+      ? materials.woodPlank
+      : (itemId === 'crystal_pickaxe'
+        ? materials.crystalBlade
+        : (itemId === 'magma_pickaxe' ? materials.magmaBlade : materials.rock));
     // アーチ状のツルハシ頭
     const pickCenterGeom = new THREE.BoxGeometry(0.16, 0.14, 0.12);
     const center = new THREE.Mesh(pickCenterGeom, materials.ironDark);
@@ -518,23 +545,43 @@ export function createHeldToolMesh(itemId) {
     pickRight.position.set(0.25, 0.66, 0);
     group.add(pickLeft, pickRight);
 
-  } else if (itemId === 'wooden_sword' || itemId === 'iron_sword') {
+  } else if (
+    itemId === 'wooden_sword' ||
+    itemId === 'iron_sword' ||
+    itemId === 'crystal_sword' ||
+    itemId === 'frost_sword' ||
+    itemId === 'magma_sword'
+  ) {
     // 剣
     const isIron = itemId === 'iron_sword';
+    const isCrystal = itemId === 'crystal_sword';
+    const isFrost = itemId === 'frost_sword';
+    const isMagma = itemId === 'magma_sword';
+
+    const bladeMat = isCrystal
+      ? materials.crystalBlade
+      : (isFrost ? materials.frostBlade : (isMagma ? materials.magmaBlade : (isIron ? materials.iron : materials.woodPlank)));
+    const guardMat = isCrystal
+      ? materials.gold
+      : ((isIron || isFrost || isMagma) ? materials.ironDark : materials.woodLight);
+    const pommelMat = isMagma
+      ? materials.fire
+      : (isFrost ? materials.frostBlade : ((isIron || isCrystal) ? materials.gold : materials.woodLight));
+
     const handleGeom = new THREE.CylinderGeometry(0.035, 0.035, 0.32, 6);
-    const handle = new THREE.Mesh(handleGeom, materials.wood);
+    const handle = new THREE.Mesh(handleGeom, (isMagma || isCrystal || isFrost) ? materials.ironDark : materials.wood);
     handle.position.y = 0.02;
     group.add(handle);
 
     // 柄頭 (ポンメル)
     const pommelGeom = new THREE.DodecahedronGeometry(0.06, 0);
-    const pommel = new THREE.Mesh(pommelGeom, isIron ? materials.gold : materials.woodLight);
+    const pommel = new THREE.Mesh(pommelGeom, pommelMat);
     pommel.position.y = -0.14;
     group.add(pommel);
 
     // 鍔 (クロスガード)
     const guardGeom = new THREE.BoxGeometry(0.42, 0.07, 0.12);
-    const guard = new THREE.Mesh(guardGeom, isIron ? materials.ironDark : materials.woodLight);
+    const guard = new THREE.Mesh(guardGeom, guardMat);
     guard.position.y = 0.19;
     guard.castShadow = true;
     group.add(guard);
@@ -542,7 +589,7 @@ export function createHeldToolMesh(itemId) {
     // 刀身 (ブレード)
     const bladeGeom = new THREE.BoxGeometry(0.12, 1.05, 0.03);
     bladeGeom.translate(0, 0.52, 0);
-    const blade = new THREE.Mesh(bladeGeom, isIron ? materials.iron : materials.woodPlank);
+    const blade = new THREE.Mesh(bladeGeom, bladeMat);
     blade.position.y = 0.22;
     blade.castShadow = true;
     group.add(blade);
@@ -550,7 +597,7 @@ export function createHeldToolMesh(itemId) {
     // 切っ先
     const tipGeom = new THREE.ConeGeometry(0.085, 0.2, 4);
     tipGeom.scale(1, 1, 0.3);
-    const tip = new THREE.Mesh(tipGeom, isIron ? materials.iron : materials.woodPlank);
+    const tip = new THREE.Mesh(tipGeom, bladeMat);
     tip.position.y = 1.34;
     group.add(tip);
 
@@ -1024,6 +1071,128 @@ export function createBushModel(hasBerries = true) {
   return group;
 }
 
+// バイオーム固有の採取・鉱脈オブジェクト 3D モデル
+export function createBiomeNodeModel(type, seed = 0) {
+  const group = new THREE.Group();
+
+  if (type === 'seashell') {
+    for (let i = 0; i < 2; i++) {
+      const shell = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32 - i * 0.06, 0.22, 6),
+        i === 0 ? materials.seashellPearl : materials.seashellPink
+      );
+      shell.scale.set(1.2, 0.5, 0.9);
+      shell.position.set(i === 0 ? -0.12 : 0.24, 0.09, i === 0 ? 0.05 : -0.16);
+      shell.rotation.set(0.25, seed * 3 + i * 1.6, 0.1);
+      shell.castShadow = true;
+      group.add(shell);
+    }
+    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), materials.seashellPearl);
+    pearl.position.set(0.06, 0.12, 0.12);
+    group.add(pearl);
+  } else if (type === 'herb_patch') {
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + seed;
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.06), materials.herbLeaf);
+      leaf.position.set(Math.cos(ang) * 0.2, 0.2, Math.sin(ang) * 0.2);
+      leaf.rotation.y = -ang;
+      leaf.rotation.z = 0.42;
+      leaf.castShadow = true;
+      group.add(leaf);
+    }
+    for (let f = 0; f < 3; f++) {
+      const ang = (f / 3) * Math.PI * 2 + seed;
+      const flower = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), materials.herbFlower);
+      flower.position.set(Math.cos(ang) * 0.16, 0.44, Math.sin(ang) * 0.16);
+      group.add(flower);
+    }
+  } else if (type === 'mushroom_patch' || type === 'glow_mushroom_patch') {
+    const isGlow = type === 'glow_mushroom_patch';
+    const capMat = isGlow ? materials.glowMushroomCap : materials.mushroomCap;
+    const stemMat = isGlow ? materials.glowMushroomStem : materials.mushroomStem;
+    const specs = [
+      { x: 0, z: 0, h: 0.46, r: 0.28 },
+      { x: -0.3, z: 0.18, h: 0.34, r: 0.21 },
+      { x: 0.28, z: -0.16, h: 0.28, r: 0.18 }
+    ];
+    for (const sp of specs) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(sp.r * 0.26, sp.r * 0.32, sp.h, 6), stemMat);
+      stem.position.set(sp.x, sp.h * 0.5, sp.z);
+      stem.castShadow = true;
+      group.add(stem);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(sp.r, sp.r * 0.85, 7), capMat);
+      cap.position.set(sp.x, sp.h + sp.r * 0.25, sp.z);
+      cap.castShadow = true;
+      group.add(cap);
+    }
+  } else if (type === 'spice_plant') {
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2 + seed;
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.62, 5), materials.leavesYellow);
+      stalk.position.set(Math.cos(ang) * 0.16, 0.3, Math.sin(ang) * 0.16);
+      stalk.rotation.z = Math.cos(ang) * 0.25;
+      stalk.rotation.x = Math.sin(ang) * 0.25;
+      stalk.castShadow = true;
+      group.add(stalk);
+
+      const pod = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), materials.spicePod);
+      pod.position.set(Math.cos(ang) * 0.26, 0.6, Math.sin(ang) * 0.26);
+      group.add(pod);
+    }
+  } else if (type === 'chestnut_pile') {
+    const leafBed = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.06, 7), materials.leavesAutumn2);
+    leafBed.position.y = 0.03;
+    group.add(leafBed);
+    const offsets = [[-0.16, 0.1], [0.18, 0.12], [0.02, -0.18]];
+    for (const [ox, oz] of offsets) {
+      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 6), materials.chestnutShell);
+      nut.scale.set(1.1, 0.9, 1.0);
+      nut.position.set(ox, 0.14, oz);
+      nut.castShadow = true;
+      group.add(nut);
+    }
+    const bur = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), materials.chestnutBur);
+    bur.position.set(-0.22, 0.16, -0.14);
+    group.add(bur);
+  } else {
+    // 鉱脈系ノード（crystal_node / amber_node / ice_crystal_node / magma_node）
+    group.add(createContactShadow(1.3, 0.6));
+    const baseMat = type === 'amber_node'
+      ? materials.rockSandstone
+      : (type === 'ice_crystal_node'
+        ? materials.rockIce
+        : (type === 'magma_node' ? materials.rockVolcanic : materials.rockDark));
+    const spireMat = type === 'amber_node'
+      ? materials.desertAmber
+      : (type === 'ice_crystal_node'
+        ? materials.frostBlade
+        : (type === 'magma_node' ? materials.magmaVein : materials.quartzCrystal));
+
+    const base = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), baseMat);
+    base.scale.set(1.2, 0.55, 1.2);
+    base.position.y = 0.32;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    group.add(base);
+
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + seed;
+      const h = i === 0 ? 1.18 : 0.72 + (i % 2) * 0.22;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.24 - i * 0.02, h, 5), spireMat);
+      const dist = i === 0 ? 0.05 : 0.42;
+      spire.position.set(Math.cos(ang) * dist, 0.42 + h * 0.42, Math.sin(ang) * dist);
+      spire.rotation.z = i === 0 ? 0.08 : -Math.cos(ang) * 0.36;
+      spire.rotation.x = i === 0 ? -0.05 : Math.sin(ang) * 0.36;
+      spire.castShadow = true;
+      group.add(spire);
+    }
+  }
+
+  group.rotation.y = seed * Math.PI * 2;
+  return group;
+}
+
 // 建築物 3D モデル
 export function createBuildingModel(type) {
   const group = new THREE.Group();
@@ -1115,6 +1284,43 @@ export function createBuildingModel(type) {
 
     const light = new THREE.PointLight(0xff9922, 2.0, 18, 1.2);
     light.position.set(0, 2.15, 0);
+    light.castShadow = false;
+    group.add(light);
+    group.light = light;
+
+  } else if (type === 'glow_lantern') {
+    // 発光ランタン（石台＋鉄フレーム＋幻想的なシアン発光コア）
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.55), materials.rockDark);
+    plinth.position.y = 0.12;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    group.add(plinth);
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.15, 6), materials.ironDark);
+    post.position.y = 0.78;
+    post.castShadow = true;
+    group.add(post);
+
+    const cageBase = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 0.54), materials.ironDark);
+    cageBase.position.y = 1.38;
+    group.add(cageBase);
+
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), materials.glowMushroomCap);
+    core.position.y = 1.62;
+    group.add(core);
+
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.42), materials.lanternGlass);
+    glass.position.y = 1.64;
+    group.add(glass);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.32, 4), materials.ironDark);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 2.02;
+    roof.castShadow = true;
+    group.add(roof);
+
+    const light = new THREE.PointLight(0x38bdf8, 2.4, 24, 1.15);
+    light.position.set(0, 1.72, 0);
     light.castShadow = false;
     group.add(light);
     group.light = light;
@@ -1930,6 +2136,73 @@ export function createDroppedItemModel(itemId) {
   } else if (itemId === 'water_canteen') {
     geom = new THREE.CylinderGeometry(0.16, 0.18, 0.45, 8);
     mat = materials.wateringCanBlue;
+  } else if (itemId === 'coconut') {
+    geom = new THREE.SphereGeometry(0.24, 8, 7);
+    mat = materials.trunkDark;
+  } else if (itemId === 'cactus_fruit' || itemId === 'baobab_fruit') {
+    geom = new THREE.SphereGeometry(0.21, 7, 6);
+    mat = itemId === 'cactus_fruit' ? materials.cactusFlower : materials.spicePod;
+  } else if (itemId === 'seashell') {
+    geom = new THREE.ConeGeometry(0.22, 0.16, 6);
+    mat = materials.seashellPearl;
+  } else if (itemId === 'medicinal_herb') {
+    geom = new THREE.BoxGeometry(0.32, 0.12, 0.24);
+    mat = materials.herbLeaf;
+  } else if (itemId === 'forest_mushroom' || itemId === 'glow_mushroom') {
+    geom = new THREE.ConeGeometry(0.22, 0.28, 7);
+    mat = itemId === 'glow_mushroom' ? materials.glowMushroomCap : materials.mushroomCap;
+  } else if (itemId === 'savanna_spice') {
+    geom = new THREE.DodecahedronGeometry(0.18, 0);
+    mat = materials.spicePod;
+  } else if (itemId === 'chestnut' || itemId === 'roasted_chestnut') {
+    geom = new THREE.SphereGeometry(0.18, 7, 6);
+    mat = materials.chestnutShell;
+  } else if (itemId === 'maple_sap') {
+    geom = new THREE.CylinderGeometry(0.12, 0.14, 0.34, 7);
+    mat = materials.desertAmber;
+  } else if (itemId === 'quartz_crystal') {
+    geom = new THREE.OctahedronGeometry(0.22, 0);
+    mat = materials.quartzCrystal;
+  } else if (itemId === 'desert_amber') {
+    geom = new THREE.OctahedronGeometry(0.22, 0);
+    mat = materials.desertAmber;
+  } else if (itemId === 'ice_crystal') {
+    geom = new THREE.OctahedronGeometry(0.22, 0);
+    mat = materials.frostBlade;
+  } else if (itemId === 'magma_crystal') {
+    geom = new THREE.OctahedronGeometry(0.22, 0);
+    mat = materials.magmaBlade;
+  } else if (itemId === 'healing_potion' || itemId === 'amber_elixir' || itemId === 'tide_tonic' || itemId === 'night_tonic') {
+    geom = new THREE.CylinderGeometry(0.12, 0.16, 0.36, 8);
+    mat = itemId === 'amber_elixir'
+      ? materials.desertAmber
+      : (itemId === 'tide_tonic'
+        ? materials.wateringCanBlue
+        : (itemId === 'night_tonic' ? materials.glowMushroomCap : materials.tomatoRed));
+  } else if (
+    itemId === 'shell_chowder' ||
+    itemId === 'grilled_mushroom' ||
+    itemId === 'mushroom_pot' ||
+    itemId === 'savanna_curry' ||
+    itemId === 'maple_pancake' ||
+    itemId === 'snow_shaved_ice'
+  ) {
+    geom = new THREE.CylinderGeometry(0.22, 0.16, 0.18, 8);
+    mat = itemId === 'snow_shaved_ice'
+      ? materials.frostBlade
+      : (itemId === 'savanna_curry' ? materials.spicePod : materials.woodLight);
+  } else if (itemId === 'crystal_sword' || itemId === 'crystal_pickaxe') {
+    geom = new THREE.BoxGeometry(0.16, 0.52, 0.08);
+    mat = materials.crystalBlade;
+  } else if (itemId === 'frost_sword') {
+    geom = new THREE.BoxGeometry(0.16, 0.52, 0.08);
+    mat = materials.frostBlade;
+  } else if (itemId === 'magma_sword' || itemId === 'magma_pickaxe' || itemId === 'magma_axe') {
+    geom = new THREE.BoxGeometry(0.18, 0.52, 0.09);
+    mat = materials.magmaBlade;
+  } else if (itemId === 'glow_lantern') {
+    geom = new THREE.BoxGeometry(0.28, 0.36, 0.28);
+    mat = materials.lanternGlass;
   } else if (itemId.endsWith('_seed')) {
     geom = new THREE.SphereGeometry(0.14, 6, 6);
     mat = materials.sproutGreen;

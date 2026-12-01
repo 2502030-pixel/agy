@@ -50,6 +50,54 @@ export const ITEMS = {
     description: '精錬された鉄。強靭な武器や防具の材料。',
     maxStack: 99
   },
+  seashell: {
+    id: 'seashell',
+    name: 'きれいな貝殻',
+    icon: '🐚',
+    category: 'materials',
+    description: '【砂浜限定】波打ち際で見つかる美しい貝殻。海の薬やチャウダーの素材。',
+    maxStack: 99
+  },
+  quartz_crystal: {
+    id: 'quartz_crystal',
+    name: '水晶の欠片',
+    icon: '💎',
+    category: 'materials',
+    description: '【岩山限定】透き通った高純度の鉱物。強力な水晶装備やランタンの素材。',
+    maxStack: 99
+  },
+  desert_amber: {
+    id: 'desert_amber',
+    name: '砂漠の琥珀',
+    icon: '🟡',
+    category: 'materials',
+    description: '【砂漠限定】太陽の光を閉じ込めた黄金色の化石樹脂。秘薬や松明の材料。',
+    maxStack: 99
+  },
+  savanna_spice: {
+    id: 'savanna_spice',
+    name: 'サバンナスパイス',
+    icon: '🌶️',
+    category: 'materials',
+    description: '【サバンナ限定】芳醇で刺激的な香辛料。料理に使うとスタミナと力が湧く！',
+    maxStack: 99
+  },
+  ice_crystal: {
+    id: 'ice_crystal',
+    name: '氷結晶',
+    icon: '❄️',
+    category: 'materials',
+    description: '【雪原限定】溶けにくい澄んだ氷の結晶。冷たい武器や雪原デザートの素材。',
+    maxStack: 99
+  },
+  magma_crystal: {
+    id: 'magma_crystal',
+    name: 'マグマ結晶',
+    icon: '🔥',
+    category: 'materials',
+    description: '【火山限定】灼熱のエネルギーを帯びた紅蓮の鉱石。最強クラスの武器・道具素材。',
+    maxStack: 99
+  },
 
   // 食料・薬品
   berry: {
@@ -484,6 +532,255 @@ export const ITEMS = {
     maxStack: 20
   },
 
+  // バイオーム固有の食材・採取品・特製料理・秘薬
+  coconut: {
+    id: 'coconut',
+    name: 'ココナッツ',
+    icon: '🥥',
+    category: 'survival',
+    description: '【砂浜限定】ヤシの木から採れる瑞々しい果実。空腹と喉の渇きを同時に癒す。',
+    type: 'food',
+    hungerRestore: 20,
+    thirstRestore: 35,
+    healthRestore: 6,
+    maxStack: 30
+  },
+  cactus_fruit: {
+    id: 'cactus_fruit',
+    name: 'サボテンの実',
+    icon: '🌵',
+    category: 'survival',
+    description: '【砂漠限定】棘の間に実る甘い果実。砂漠で貴重な水分を大きく補給できる。',
+    type: 'food',
+    hungerRestore: 18,
+    thirstRestore: 38,
+    healthRestore: 8,
+    maxStack: 30
+  },
+  medicinal_herb: {
+    id: 'medicinal_herb',
+    name: '薬草',
+    icon: '🌿',
+    category: 'survival',
+    description: '【草原限定】癒やしの成分を含む野生の薬草。そのまま食べても少し体力が回復。',
+    type: 'food',
+    hungerRestore: 4,
+    thirstRestore: 4,
+    healthRestore: 14,
+    maxStack: 50
+  },
+  forest_mushroom: {
+    id: 'forest_mushroom',
+    name: '森のキノコ',
+    icon: '🍄',
+    category: 'cooking',
+    description: '【森林限定】深い森の木陰に育つキノコ。焚き火で焼くと香り高く美味しくなる。',
+    type: 'food',
+    hungerRestore: 12,
+    thirstRestore: 2,
+    healthRestore: -2,
+    maxStack: 50
+  },
+  baobab_fruit: {
+    id: 'baobab_fruit',
+    name: 'バオバブの実',
+    icon: '🥭',
+    category: 'survival',
+    description: '【サバンナ限定】アカシアの大地で実る栄養豊富な果実。スタミナも回復！',
+    type: 'food',
+    hungerRestore: 24,
+    thirstRestore: 18,
+    healthRestore: 6,
+    staminaRestore: 45,
+    maxStack: 30
+  },
+  glow_mushroom: {
+    id: 'glow_mushroom',
+    name: '発光キノコ',
+    icon: '🍄',
+    category: 'survival',
+    description: '【湿地帯限定】青白く神秘的に光るキノコ。食べるとスタミナが回復し、ランタン材料にもなる。',
+    type: 'food',
+    hungerRestore: 12,
+    thirstRestore: 8,
+    healthRestore: 8,
+    staminaRestore: 40,
+    maxStack: 50
+  },
+  chestnut: {
+    id: 'chestnut',
+    name: '秋の栗',
+    icon: '🌰',
+    category: 'cooking',
+    description: '【紅葉の森限定】落ち葉の下に転がる艶やかな栗。焚き火で焼くと絶品！',
+    type: 'food',
+    hungerRestore: 14,
+    thirstRestore: 0,
+    healthRestore: 3,
+    maxStack: 50
+  },
+  maple_sap: {
+    id: 'maple_sap',
+    name: 'メープル樹液',
+    icon: '🍁',
+    category: 'cooking',
+    description: '【紅葉の森限定】カエデの木から採れる甘い樹液。パンケーキやかき氷のシロップになる。',
+    type: 'food',
+    hungerRestore: 10,
+    thirstRestore: 16,
+    healthRestore: 4,
+    staminaRestore: 30,
+    maxStack: 30
+  },
+  healing_potion: {
+    id: 'healing_potion',
+    name: '特製回復薬',
+    icon: '🧪',
+    category: 'survival',
+    description: '薬草とベリーを調合した高品質の回復薬。体力を大幅に回復する。',
+    type: 'medical',
+    healthRestore: 75,
+    maxStack: 15
+  },
+  amber_elixir: {
+    id: 'amber_elixir',
+    name: '黄金の秘薬',
+    icon: '🏺',
+    category: 'survival',
+    description: '砂漠の琥珀と薬草を練り上げた究極の秘薬。体力を100回復する！',
+    type: 'medical',
+    healthRestore: 100,
+    maxStack: 10
+  },
+  tide_tonic: {
+    id: 'tide_tonic',
+    name: '潮風のリフレッシュ薬',
+    icon: '🥤',
+    category: 'survival',
+    description: '貝殻と海藻のミネラル飲料。水分・体力・スタミナを一気に回復！',
+    type: 'food',
+    hungerRestore: 10,
+    thirstRestore: 55,
+    healthRestore: 25,
+    staminaRestore: 100,
+    maxStack: 15
+  },
+  night_tonic: {
+    id: 'night_tonic',
+    name: '蛍光のスタミナ薬',
+    icon: '⚗️',
+    category: 'survival',
+    description: '発光キノコから抽出した活力薬。スタミナ全快＆長時間スタミナ節約バフ！',
+    type: 'food',
+    hungerRestore: 20,
+    thirstRestore: 35,
+    healthRestore: 20,
+    staminaRestore: 100,
+    buffType: 'staminaSave',
+    buffDuration: 90,
+    buffLabel: '⚡ スタミナ節約',
+    maxStack: 15
+  },
+  shell_chowder: {
+    id: 'shell_chowder',
+    name: '貝殻の海鮮チャウダー',
+    icon: '🍲',
+    category: 'cooking',
+    description: '貝殻の出汁とココナッツミルクの濃厚チャウダー。体力が持続的に自然回復！',
+    type: 'food',
+    hungerRestore: 75,
+    thirstRestore: 35,
+    healthRestore: 55,
+    buffType: 'regen',
+    buffDuration: 55,
+    buffLabel: '💚 体力自然回復',
+    maxStack: 12
+  },
+  grilled_mushroom: {
+    id: 'grilled_mushroom',
+    name: '香ばし焼きキノコ',
+    icon: '🍢',
+    category: 'cooking',
+    description: '焚き火でじっくり炙った森のキノコ。森の香りが広がる栄養食。',
+    type: 'food',
+    hungerRestore: 42,
+    thirstRestore: 5,
+    healthRestore: 22,
+    maxStack: 30
+  },
+  mushroom_pot: {
+    id: 'mushroom_pot',
+    name: '森のキノコ鍋',
+    icon: '🍲',
+    category: 'cooking',
+    description: '森のキノコと薬草、お肉を煮込んだ特製鍋。攻撃力がアップする！',
+    type: 'food',
+    hungerRestore: 82,
+    thirstRestore: 25,
+    healthRestore: 48,
+    buffType: 'attackBoost',
+    buffDuration: 55,
+    buffLabel: '⚔️ 攻撃力UP',
+    maxStack: 10
+  },
+  savanna_curry: {
+    id: 'savanna_curry',
+    name: 'スパイシーサバンナカレー',
+    icon: '🍛',
+    category: 'cooking',
+    description: 'サバンナのスパイスが効いた本格カレー！全バイタル回復＆長時間攻撃力UP！',
+    type: 'food',
+    hungerRestore: 95,
+    thirstRestore: 15,
+    healthRestore: 55,
+    staminaRestore: 100,
+    buffType: 'attackBoost',
+    buffDuration: 80,
+    buffLabel: '⚔️ 攻撃力UP',
+    maxStack: 10
+  },
+  roasted_chestnut: {
+    id: 'roasted_chestnut',
+    name: 'ホクホク焼き栗',
+    icon: '🌰',
+    category: 'cooking',
+    description: '紅葉の森の秋の味覚。甘くて香ばしい焼き栗。',
+    type: 'food',
+    hungerRestore: 46,
+    thirstRestore: 0,
+    healthRestore: 20,
+    maxStack: 30
+  },
+  maple_pancake: {
+    id: 'maple_pancake',
+    name: 'メープルパンケーキ',
+    icon: '🥞',
+    category: 'cooking',
+    description: '焼きたて生地にメープル樹液をたっぷりかけたご馳走。スタミナ節約バフ付き！',
+    type: 'food',
+    hungerRestore: 82,
+    thirstRestore: 12,
+    healthRestore: 45,
+    staminaRestore: 100,
+    buffType: 'staminaSave',
+    buffDuration: 60,
+    buffLabel: '⚡ スタミナ節約',
+    maxStack: 15
+  },
+  snow_shaved_ice: {
+    id: 'snow_shaved_ice',
+    name: '雪原のかき氷',
+    icon: '🍧',
+    category: 'cooking',
+    description: '氷結晶にベリーとメープルをかけたひんやりスイーツ。渇きを一気に潤す！',
+    type: 'food',
+    hungerRestore: 32,
+    thirstRestore: 75,
+    healthRestore: 28,
+    staminaRestore: 65,
+    maxStack: 20
+  },
+
   // 道具・武器
   wooden_axe: {
     id: 'wooden_axe',
@@ -563,6 +860,84 @@ export const ITEMS = {
     toolType: 'sword',
     damage: 32,
     maxDurability: 160,
+    maxStack: 1
+  },
+  crystal_sword: {
+    id: 'crystal_sword',
+    name: '水晶の剣',
+    icon: '💠',
+    category: 'tools',
+    description: '岩山の水晶で鍛えた美しい宝剣。鉄の剣を上回る切れ味と耐久性を持つ。',
+    type: 'weapon',
+    toolType: 'sword',
+    damage: 38,
+    maxDurability: 200,
+    maxStack: 1
+  },
+  crystal_pickaxe: {
+    id: 'crystal_pickaxe',
+    name: '水晶のツルハシ',
+    icon: '⛏️',
+    category: 'tools',
+    description: '硬い鉱脈や結晶岩を素早く砕く高品質ツルハシ。',
+    type: 'tool',
+    toolType: 'pickaxe',
+    chopPower: 1,
+    minePower: 6,
+    damage: 18,
+    maxDurability: 180,
+    maxStack: 1
+  },
+  frost_sword: {
+    id: 'frost_sword',
+    name: 'フロストソード',
+    icon: '❄️',
+    category: 'tools',
+    description: '雪原の氷結晶を封じ込めた冷気の長剣。高い攻撃力と優れた耐久力を誇る。',
+    type: 'weapon',
+    toolType: 'sword',
+    damage: 41,
+    maxDurability: 210,
+    maxStack: 1
+  },
+  magma_sword: {
+    id: 'magma_sword',
+    name: '灼熱のマグマ剣',
+    icon: '🔥',
+    category: 'tools',
+    description: '火山のマグマ結晶から鍛造された最強クラスの剣。圧倒的な破壊力を誇る！',
+    type: 'weapon',
+    toolType: 'sword',
+    damage: 48,
+    maxDurability: 260,
+    maxStack: 1
+  },
+  magma_pickaxe: {
+    id: 'magma_pickaxe',
+    name: 'マグマのツルハシ',
+    icon: '⛏️',
+    category: 'tools',
+    description: '火山の熱を帯びた最高峰のツルハシ。あらゆる岩を一瞬で採掘できる。',
+    type: 'tool',
+    toolType: 'pickaxe',
+    chopPower: 2,
+    minePower: 7,
+    damage: 20,
+    maxDurability: 240,
+    maxStack: 1
+  },
+  magma_axe: {
+    id: 'magma_axe',
+    name: 'マグマの斧',
+    icon: '🪓',
+    category: 'tools',
+    description: '灼熱の刃を持つ最高峰の斧。巨木もあっという間に伐採できる。',
+    type: 'tool',
+    toolType: 'axe',
+    chopPower: 7,
+    minePower: 2,
+    damage: 22,
+    maxDurability: 240,
     maxStack: 1
   },
   fishing_rod: {
@@ -711,6 +1086,18 @@ export const ITEMS = {
     placeType: 'bed',
     maxHp: 100,
     maxStack: 1
+  },
+  glow_lantern: {
+    id: 'glow_lantern',
+    name: '光輝ランタン',
+    icon: '🏮',
+    category: 'build',
+    description: '湿地帯の発光キノコと水晶で作る神秘的な常夜灯。広範囲を美しく照らす。',
+    type: 'placeable',
+    placeType: 'glow_lantern',
+    lightRadius: 230,
+    maxHp: 80,
+    maxStack: 10
   }
 };
 
@@ -1228,6 +1615,239 @@ export const RECIPES = [
       { id: 'tomato', count: 2 },
       { id: 'shrimp', count: 1 },
       { id: 'wood', count: 1 }
+    ]
+  },
+
+  // バイオーム固有アイテムのクラフト＆料理レシピ
+  {
+    id: 'craft_healing_potion',
+    result: 'healing_potion',
+    count: 1,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'medicinal_herb', count: 2 },
+      { id: 'berry', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_amber_elixir',
+    result: 'amber_elixir',
+    count: 1,
+    category: 'survival',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'desert_amber', count: 2 },
+      { id: 'medicinal_herb', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_amber_torch',
+    result: 'torch',
+    count: 4,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'desert_amber', count: 1 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_tide_tonic',
+    result: 'tide_tonic',
+    count: 1,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'seashell', count: 2 },
+      { id: 'seaweed', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_night_tonic',
+    result: 'night_tonic',
+    count: 1,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'glow_mushroom', count: 2 },
+      { id: 'seaweed', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_glow_lantern',
+    result: 'glow_lantern',
+    count: 1,
+    category: 'build',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'glow_mushroom', count: 2 },
+      { id: 'quartz_crystal', count: 1 },
+      { id: 'wood', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_crystal_sword',
+    result: 'crystal_sword',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'quartz_crystal', count: 3 },
+      { id: 'iron_ingot', count: 2 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_crystal_pickaxe',
+    result: 'crystal_pickaxe',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'quartz_crystal', count: 3 },
+      { id: 'iron_ingot', count: 1 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_frost_sword',
+    result: 'frost_sword',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'ice_crystal', count: 3 },
+      { id: 'iron_ingot', count: 2 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_magma_sword',
+    result: 'magma_sword',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'magma_crystal', count: 3 },
+      { id: 'iron_ingot', count: 3 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_magma_pickaxe',
+    result: 'magma_pickaxe',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'magma_crystal', count: 2 },
+      { id: 'iron_ingot', count: 2 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_magma_axe',
+    result: 'magma_axe',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'magma_crystal', count: 2 },
+      { id: 'iron_ingot', count: 2 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_shell_chowder',
+    result: 'shell_chowder',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'seashell', count: 1 },
+      { id: 'raw_fish', count: 1 },
+      { id: 'coconut', count: 1 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_grilled_mushroom',
+    result: 'grilled_mushroom',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'forest_mushroom', count: 2 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_mushroom_pot',
+    result: 'mushroom_pot',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'forest_mushroom', count: 2 },
+      { id: 'raw_meat', count: 1 },
+      { id: 'medicinal_herb', count: 1 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_savanna_curry',
+    result: 'savanna_curry',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'baobab_fruit', count: 2 },
+      { id: 'savanna_spice', count: 1 },
+      { id: 'raw_meat', count: 1 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_roasted_chestnut',
+    result: 'roasted_chestnut',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'chestnut', count: 3 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_maple_pancake',
+    result: 'maple_pancake',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wheat', count: 2 },
+      { id: 'maple_sap', count: 2 },
+      { id: 'berry', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_snow_shaved_ice',
+    result: 'snow_shaved_ice',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: false,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'ice_crystal', count: 2 },
+      { id: 'berry', count: 2 },
+      { id: 'maple_sap', count: 1 }
     ]
   }
 ];
