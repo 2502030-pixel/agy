@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>Island Survival - サバイバルクラフト</title>
-  <link rel="stylesheet" href="style.css?v=20261117_day_night_cycle">
+  <link rel="stylesheet" href="style.css?v=20261201_features">
 </head>
 <body>
   <div id="game-container">
@@ -55,11 +55,11 @@
               <div class="hint-row"><span class="hint-key">WASD</span> 移動</div>
               <div class="hint-row"><span class="hint-key">Shift</span> ダッシュ</div>
               <div class="hint-row"><span class="hint-key">右ドラッグ</span> 視点旋回</div>
-              <div class="hint-row"><span class="hint-key">左クリック</span> 攻撃 / 採取</div>
-              <div class="hint-row"><span class="hint-key">右クリック</span> 使用 / 設置</div>
-              <div class="hint-row"><span class="hint-key">E</span> インベントリ</div>
+              <div class="hint-row"><span class="hint-key">左クリック</span> 攻撃 / 採取 / 焚き火料理</div>
+              <div class="hint-row"><span class="hint-key">右クリック</span> 使用 / 設置 / 釣り</div>
+              <div class="hint-row"><span class="hint-key">E</span> インベントリ (ドラッグで入替)</div>
               <div class="hint-row"><span class="hint-key">V</span> 視界ジャック</div>
-              <div class="hint-row"><span class="hint-key">Space</span> 水分補給</div>
+              <div class="hint-row"><span class="hint-key">Space</span> 水分補給 / 釣り上げ</div>
             </div>
           </div>
 
@@ -69,6 +69,17 @@
           </div>
         </div>
       </header>
+
+      <!-- アクティブバフ表示（料理効果） -->
+      <div id="buff-bar"></div>
+
+      <!-- 釣りHUDステータス -->
+      <div id="fishing-hud" class="hidden">
+        <div id="fishing-status-text">🎣 魚を待っています…</div>
+        <div id="fishing-timer-track" class="hidden">
+          <div id="fishing-timer-fill"></div>
+        </div>
+      </div>
 
       <!-- 2. 下部HUDゾーン（バイタルとホットバーをコンパクトに統合） -->
       <div id="bottom-hud-zone">
@@ -150,10 +161,10 @@
         </div>
         <div class="modal-body">
           <div class="inv-section">
-            <h3>所持品 (<span id="inv-count">0</span>/24)</h3>
+            <h3>所持品 (<span id="inv-count">0</span>/24) <span class="drag-hint">ドラッグで入替可</span></h3>
             <div id="inventory-grid" class="item-grid"></div>
             <div id="selected-item-info" class="item-info-box">
-              アイテムをクリックすると詳細が表示されます
+              アイテムをクリックで詳細表示 / ドラッグでスロット入替
             </div>
           </div>
           <div class="craft-section">
@@ -166,6 +177,7 @@
               <button class="tab-btn" data-cat="tools">道具・武器</button>
               <button class="tab-btn" data-cat="build">建築・家具</button>
               <button class="tab-btn" data-cat="survival">サバイバル</button>
+              <button class="tab-btn" data-cat="cooking">🍳 料理</button>
             </div>
             <!-- 素材フィルター表示バー -->
             <div id="material-filter-banner" class="material-filter-banner hidden">
@@ -188,12 +200,40 @@
         </div>
         <div class="modal-body">
           <div class="chest-container">
-            <h4>チェストの中身</h4>
+            <h4>チェストの中身（ドラッグで移動可）</h4>
             <div id="chest-grid" class="item-grid"></div>
           </div>
           <div class="player-inv-container">
             <h4>あなたの所持品</h4>
             <div id="chest-player-grid" class="item-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 焚き火・料理モーダル -->
+    <div id="cooking-modal" class="modal hidden">
+      <div class="modal-content small-modal cooking-modal-content">
+        <div class="modal-header">
+          <h2>🔥 焚き火・料理</h2>
+          <button id="close-cooking-btn" class="close-btn">&times;</button>
+        </div>
+        <div class="modal-body cooking-modal-body">
+          <div class="cooking-list-col">
+            <h4>🍳 料理メニュー</h4>
+            <div id="cooking-recipe-list" class="craft-grid"></div>
+          </div>
+          <div class="cooking-detail-col">
+            <h4>🍽️ 調理プレビュー</h4>
+            <div id="cooking-preview" class="cooking-preview-box">
+              料理を選択してください
+            </div>
+            <div id="cooking-progress-wrap" class="cooking-progress-wrap hidden">
+              <div class="cooking-progress-label">🔥 ジュ〜ッと調理中…</div>
+              <div class="cooking-progress-track">
+                <div id="cooking-progress-fill" class="cooking-progress-fill"></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -214,6 +254,6 @@
   </div>
 
   <!-- スクリプトの読み込み -->
-  <script type="module" src="src/main.js?v=20261117_day_night_cycle"></script>
+  <script type="module" src="src/main.js?v=20261201_features"></script>
 </body>
 </html>

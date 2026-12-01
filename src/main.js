@@ -1,11 +1,11 @@
 // 二人称（Second-Person）3D サバイバルクラフト メインゲームエンジン
-import { World, TILE_SIZE } from './world.js?v=20261117_night_lighting';
-import { Player } from './player.js?v=20261117_night_lighting';
-import { Building, Animal, Enemy, DroppedItem, Particle, PopupText } from './entities.js?v=20261117_night_lighting';
-import { ITEMS, RECIPES } from './items.js?v=20261117_night_lighting';
-import { sound } from './audio.js?v=20261117_night_lighting';
-import { Renderer3D, WORLD_SCALE } from './renderer3d.js?v=20261117_night_lighting';
-import { TouchControls } from './touchControls.js?v=20261117_night_lighting';
+import { World, TILE_SIZE } from './world.js?v=20261201_features';
+import { Player } from './player.js?v=20261201_features';
+import { Building, Animal, Enemy, DroppedItem, Particle, PopupText } from './entities.js?v=20261201_features';
+import { ITEMS, RECIPES } from './items.js?v=20261201_features';
+import { sound } from './audio.js?v=20261201_features';
+import { Renderer3D, WORLD_SCALE } from './renderer3d.js?v=20261201_features';
+import { TouchControls } from './touchControls.js?v=20261201_features';
 import * as THREE from './vendor/three.module.js';
 
 class Game {
@@ -62,6 +62,8 @@ class Game {
       { id: 'workbench', text: 'インベントリ[E]から作業台を作成・設置しよう', check: () => this.entities.buildings.some(b => b.type === 'workbench') },
       { id: 'tools', text: '作業台の近くで木の斧かツルハシを作ろう', check: () => this.countPlayerItem('wooden_axe') >= 1 || this.countPlayerItem('wooden_pickaxe') >= 1 },
       { id: 'campfire', text: '夜に備えて焚き火を作って設置しよう', check: () => this.entities.buildings.some(b => b.type === 'campfire') },
+      { id: 'fishing', text: '釣り竿[🎣]を作って水辺で釣りをしよう', check: () => this.fishingStats.caughtCount >= 1 || this.countPlayerItem('raw_fish') >= 1 || this.countPlayerItem('salmon') >= 1 || this.countPlayerItem('shrimp') >= 1 || this.countPlayerItem('seaweed') >= 1 },
+      { id: 'cooking', text: '焚き火をクリックして料理を作ろう', check: () => this.cookingStats.cookedCount >= 1 || this.countPlayerItem('cooked_meat') >= 1 || this.countPlayerItem('cooked_fish') >= 1 || this.countPlayerItem('grilled_salmon') >= 1 },
       { id: 'stone', text: '石を採掘して石の斧やツルハシを作ろう', check: () => this.countPlayerItem('stone_axe') >= 1 || this.countPlayerItem('stone_pickaxe') >= 1 },
       { id: 'survive_night', text: '夜のモンスターから生き延びよう (Day 2を迎える)', check: () => this.world.dayCount >= 2 },
       { id: 'iron', text: '山岳地帯から鉄鉱石を採掘し、鉄の剣を作ろう', check: () => this.countPlayerItem('iron_sword') >= 1 },
@@ -72,7 +74,13 @@ class Game {
     // UI参照キャッシュ
     this.inventoryModal = document.getElementById('inventory-modal');
     this.chestModal = document.getElementById('chest-modal');
+    this.cookingModal = document.getElementById('cooking-modal');
     this.gameoverModal = document.getElementById('gameover-modal');
+    this.buffBar = document.getElementById('buff-bar');
+    this.fishingHud = document.getElementById('fishing-hud');
+    this.fishingStatusText = document.getElementById('fishing-status-text');
+    this.fishingTimerTrack = document.getElementById('fishing-timer-track');
+    this.fishingTimerFill = document.getElementById('fishing-timer-fill');
     this.healthBar = document.getElementById('health-bar');
     this.healthText = document.getElementById('health-text');
     this.hungerBar = document.getElementById('hunger-bar');
@@ -84,6 +92,11 @@ class Game {
     this.dayCounter = document.getElementById('day-counter');
     this.clockDisplay = document.getElementById('clock-display');
     this.sunMoonIcon = document.getElementById('sun-moon-icon');
+    this.timePhaseBadge = document.getElementById('time-phase-badge');
+    this.timeDisplay = document.getElementById('time-display');
+    this.currentTimePhaseId = null;
+    this.lastAnnouncedKey = null;
+    this.lastAnnouncedPhase = null;
     this.questText = document.getElementById('quest-text');
 
     // 二人称HUD参照
@@ -92,7 +105,30 @@ class Game {
     this.visionJackOverlay = document.getElementById('vision-jack-overlay');
 
     this.activeChest = null;
+    this.activeCampfire = null;
     this.selectedCraftCat = 'all';
+    this.selectedCookingRecipeId = 'craft_cooked_meat';
+    this.cookingState = {
+      isCooking: false,
+      elapsed: 0,
+      duration: 1.0,
+      recipeData: null
+    };
+    this.cookingStats = { cookedCount: 0 };
+    this.fishingStats = { caughtCount: 0 };
+    this.fishing = {
+      state: 'idle', // 'idle' | 'waiting' | 'biting'
+      bobberX: 0,
+      bobberY: 0,
+      castOriginX: 0,
+      castOriginY: 0,
+      waitTimer: 0,
+      biteWindow: 0,
+      maxBiteWindow: 2.6,
+      rippleTimer: 0
+    };
+    this.dragState = null;
+    this._suppressNextClick = false;
 
     this.enemySpawnTimer = 0;
     this.animalSpawnTimer = 0;
@@ -157,10 +193,22 @@ class Game {
 
       // インベントリ開閉 [E]
       if (e.code === 'KeyE') {
-        if (!this.chestModal.classList.contains('hidden')) {
+        if (this.cookingModal && !this.cookingModal.classList.contains('hidden')) {
+          this.closeCookingModal();
+        } else if (!this.chestModal.classList.contains('hidden')) {
           this.closeChest();
         } else {
           this.toggleInventory();
+        }
+      }
+
+      if (e.code === 'Escape') {
+        if (this.cookingModal && !this.cookingModal.classList.contains('hidden')) {
+          this.closeCookingModal();
+        } else if (!this.chestModal.classList.contains('hidden')) {
+          this.closeChest();
+        } else if (!this.inventoryModal.classList.contains('hidden')) {
+          this.toggleInventory(false);
         }
       }
 
@@ -173,9 +221,13 @@ class Game {
         }
       }
 
-      // 水分補給 [Space]
+      // 水分補給 / 釣り上げ [Space]
       if (e.code === 'Space') {
-        this.input.justPressedWater = true;
+        if (this.fishing.state !== 'idle') {
+          this.handleFishingAction();
+        } else {
+          this.input.justPressedWater = true;
+        }
       }
     });
 
@@ -289,6 +341,12 @@ class Game {
 
   // 左クリックによるインタラクション・攻撃
   handleLeftClick() {
+    // 釣りの最中（待機中・ヒット中）は即座に釣り上げ判定
+    if (this.fishing.state !== 'idle') {
+      this.handleFishingAction();
+      return;
+    }
+
     let interacted = false;
 
     // 3Dレイキャストでホバーされているオブジェクトがあれば優先インタラクト
@@ -305,17 +363,20 @@ class Game {
       } else if (ent.type === 'chest' && pDist < 120) {
         this.openChest(ent);
         interacted = true;
+      } else if (ent.type === 'campfire' && pDist < 130) {
+        this.openCookingModal(ent);
+        interacted = true;
       }
     }
 
     if (!interacted) {
-      // ドアやチェストの近接探索フォールバック
+      // ドア・チェスト・焚き火の近接探索フォールバック
       for (let i = 0; i < this.entities.buildings.length; i++) {
         const b = this.entities.buildings[i];
         const dist = Math.hypot(this.input.mouseWorldX - b.x, this.input.mouseWorldY - b.y);
         const pDist = Math.hypot(this.player.x - b.x, this.player.y - b.y);
 
-        if (dist < b.radius + 28 && pDist < 110) {
+        if (dist < b.radius + 28 && pDist < 120) {
           if (b.type === 'door') {
             b.isOpen = !b.isOpen;
             sound.build();
@@ -326,12 +387,25 @@ class Game {
             this.openChest(b);
             interacted = true;
             break;
+          } else if (b.type === 'campfire') {
+            this.openCookingModal(b);
+            interacted = true;
+            break;
           }
         }
       }
     }
 
     if (!interacted) {
+      // 釣り竿を持っている場合は水辺チェックして釣り開始
+      const held = this.player.getHeldItem();
+      const heldDef = held ? ITEMS[held.id] : null;
+      if (heldDef && heldDef.toolType === 'fishing_rod') {
+        if (this.handleFishingAction()) {
+          return;
+        }
+      }
+
       // プレイヤーの攻撃・伐採・採掘アクション実行
       this.player.performAttack(this.world, this.entities, this.entities.popups, this.entities.particles);
       this.triggerScreenShake(3);
@@ -341,12 +415,19 @@ class Game {
 
   // 右クリックによるアイテム使用または3D設置
   handleRightClickAction() {
+    if (this.fishing.state !== 'idle') {
+      this.handleFishingAction();
+      return;
+    }
+
     const held = this.player.getHeldItem();
     if (!held) return;
     const def = ITEMS[held.id];
     if (!def) return;
 
-    if (def.type === 'food' || def.type === 'medical') {
+    if (def.toolType === 'fishing_rod') {
+      this.handleFishingAction();
+    } else if (def.type === 'food' || def.type === 'medical') {
       this.player.useHeldItem(this.world, this.entities, this.entities.popups);
       this.renderHotbarUI();
     } else if (def.type === 'placeable') {
@@ -436,7 +517,12 @@ class Game {
   setupUIEvents() {
     document.getElementById('close-inventory-btn').addEventListener('click', () => this.toggleInventory(false));
     document.getElementById('close-chest-btn').addEventListener('click', () => this.closeChest());
+    const closeCookingBtn = document.getElementById('close-cooking-btn');
+    if (closeCookingBtn) {
+      closeCookingBtn.addEventListener('click', () => this.closeCookingModal());
+    }
     document.getElementById('respawn-btn').addEventListener('click', () => this.respawn());
+    this.setupSlotDragAndDrop();
 
     if (this.switchCameraBtn) {
       this.switchCameraBtn.addEventListener('click', () => this.toggleVisionJack());
@@ -494,6 +580,7 @@ class Game {
     const show = forced !== null ? forced : isHidden;
 
     if (show) {
+      if (this.fishing.state !== 'idle') this.cancelFishing();
       this.inventoryModal.classList.remove('hidden');
       this.renderInventoryModal();
       this.renderCraftingUI();
@@ -503,6 +590,7 @@ class Game {
   }
 
   openChest(building) {
+    if (this.fishing.state !== 'idle') this.cancelFishing();
     this.activeChest = building;
     building._isOpenedModal = true;
     this.chestModal.classList.remove('hidden');
@@ -535,6 +623,8 @@ class Game {
       const slotDiv = document.createElement('div');
       slotDiv.className = `slot ${i === this.player.selectedSlot ? 'active' : ''}`;
       slotDiv.dataset.index = i;
+      slotDiv.dataset.dragContainer = 'hotbar';
+      slotDiv.dataset.hasItem = slot ? '1' : '0';
 
       const numBadge = document.createElement('span');
       numBadge.className = 'slot-num';
@@ -566,15 +656,12 @@ class Game {
         }
       }
 
-      const selectSlot = (e) => {
+      this.bindSlotDrag(slotDiv, 'hotbar', i);
+      slotDiv.addEventListener('click', (e) => {
+        if (this._suppressNextClick) return;
         if (e) e.stopPropagation();
         this.player.selectedSlot = i;
         this.renderHotbarUI();
-      };
-      slotDiv.addEventListener('click', selectSlot);
-      slotDiv.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        selectSlot(e);
       });
 
       hotbarEl.appendChild(slotDiv);
@@ -591,14 +678,43 @@ class Game {
       const slotDiv = document.createElement('div');
       slotDiv.className = `slot ${idx === this.selectedInventorySlot ? 'selected-slot' : ''}`;
       slotDiv.dataset.index = idx;
+      slotDiv.dataset.dragContainer = 'inventory';
+      slotDiv.dataset.hasItem = slot ? '1' : '0';
+
+      if (idx < 8) {
+        const numBadge = document.createElement('span');
+        numBadge.className = 'slot-num';
+        numBadge.textContent = `${idx + 1}`;
+        slotDiv.appendChild(numBadge);
+      }
 
       if (slot) {
         const itemDef = ITEMS[slot.id];
-        slotDiv.innerHTML = `
-          <div class="slot-icon">${itemDef.icon}</div>
-          ${slot.count > 1 ? `<span class="slot-count">${slot.count}</span>` : ''}
-        `;
+        const iconDiv = document.createElement('div');
+        iconDiv.className = 'slot-icon';
+        iconDiv.textContent = itemDef.icon;
+        slotDiv.appendChild(iconDiv);
+
+        if (slot.count > 1) {
+          const countSpan = document.createElement('span');
+          countSpan.className = 'slot-count';
+          countSpan.textContent = `${slot.count}`;
+          slotDiv.appendChild(countSpan);
+        }
+
+        if (slot.durability !== null && itemDef.maxDurability) {
+          const durBar = document.createElement('div');
+          durBar.className = 'durability-bar';
+          const durInner = document.createElement('div');
+          durInner.className = 'durability-fill';
+          durInner.style.width = `${(slot.durability / itemDef.maxDurability) * 100}%`;
+          durBar.appendChild(durInner);
+          slotDiv.appendChild(durBar);
+        }
+
+        this.bindSlotDrag(slotDiv, 'inventory', idx);
         slotDiv.addEventListener('click', () => {
+          if (this._suppressNextClick) return;
           this.selectedInventorySlot = idx;
           grid.querySelectorAll('.slot').forEach(s => s.classList.remove('selected-slot'));
           slotDiv.classList.add('selected-slot');
@@ -607,11 +723,12 @@ class Game {
         });
       } else {
         slotDiv.addEventListener('click', () => {
+          if (this._suppressNextClick) return;
           this.selectedInventorySlot = null;
           grid.querySelectorAll('.slot').forEach(s => s.classList.remove('selected-slot'));
           this.clearMaterialFilter();
           const infoBox = document.getElementById('selected-item-info');
-          infoBox.innerHTML = 'アイテムをクリックすると詳細が表示されます';
+          infoBox.innerHTML = 'アイテムをクリックで詳細表示 / ドラッグでスロット入替';
         });
       }
       grid.appendChild(slotDiv);
@@ -912,8 +1029,14 @@ class Game {
     });
 
     this.player.addItem(resultId, resultCount);
-    sound.craft();
-    this.showToast(`🔨 ${targetItem.name} をクラフトしました！`);
+    if (recipeData.reqCampfire) {
+      this.cookingStats.cookedCount++;
+      sound.cookDone();
+      this.showToast(`🍳 ${targetItem.name} を調理しました！`);
+    } else {
+      sound.craft();
+      this.showToast(`🔨 ${targetItem.name} をクラフトしました！`);
+    }
     this.renderCraftingUI();
     this.renderInventoryModal();
     this.renderHotbarUI();
@@ -929,13 +1052,19 @@ class Game {
     this.activeChest.chestItems.forEach((slot, idx) => {
       const slotDiv = document.createElement('div');
       slotDiv.className = 'slot';
+      slotDiv.dataset.index = idx;
+      slotDiv.dataset.dragContainer = 'chest';
+      slotDiv.dataset.hasItem = slot ? '1' : '0';
+
       if (slot) {
         const itemDef = ITEMS[slot.id];
         slotDiv.innerHTML = `
           <div class="slot-icon">${itemDef.icon}</div>
           ${slot.count > 1 ? `<span class="slot-count">${slot.count}</span>` : ''}
         `;
+        this.bindSlotDrag(slotDiv, 'chest', idx);
         slotDiv.addEventListener('click', () => {
+          if (this._suppressNextClick) return;
           const added = this.player.addItem(slot.id, slot.count, slot.durability);
           if (added > 0) {
             slot.count -= added;
@@ -952,13 +1081,19 @@ class Game {
     this.player.inventory.forEach((slot, idx) => {
       const slotDiv = document.createElement('div');
       slotDiv.className = 'slot';
+      slotDiv.dataset.index = idx;
+      slotDiv.dataset.dragContainer = 'chest-player';
+      slotDiv.dataset.hasItem = slot ? '1' : '0';
+
       if (slot) {
         const itemDef = ITEMS[slot.id];
         slotDiv.innerHTML = `
           <div class="slot-icon">${itemDef.icon}</div>
           ${slot.count > 1 ? `<span class="slot-count">${slot.count}</span>` : ''}
         `;
+        this.bindSlotDrag(slotDiv, 'chest-player', idx);
         slotDiv.addEventListener('click', () => {
+          if (this._suppressNextClick) return;
           for (let c = 0; c < this.activeChest.chestItems.length; c++) {
             if (!this.activeChest.chestItems[c]) {
               this.activeChest.chestItems[c] = { ...slot };
@@ -973,6 +1108,572 @@ class Game {
       }
       pGrid.appendChild(slotDiv);
     });
+  }
+
+  // ===================================================
+  // インベントリ・ホットバー・チェスト ドラッグ＆ドロップ
+  // ===================================================
+  getSlotArrayByContainer(container) {
+    if (container === 'inventory' || container === 'hotbar' || container === 'chest-player') {
+      return this.player.inventory;
+    }
+    if (container === 'chest' && this.activeChest) {
+      return this.activeChest.chestItems;
+    }
+    return null;
+  }
+
+  bindSlotDrag(slotEl, container, index) {
+    slotEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      const arr = this.getSlotArrayByContainer(container);
+      if (!arr || !arr[index]) return;
+
+      this.dragState = {
+        container,
+        index,
+        slotEl,
+        startX: e.clientX,
+        startY: e.clientY,
+        isDragging: false,
+        ghostEl: null,
+        hoveredSlotEl: null
+      };
+    });
+  }
+
+  setupSlotDragAndDrop() {
+    window.addEventListener('pointermove', (e) => {
+      const ds = this.dragState;
+      if (!ds) return;
+
+      if (!ds.isDragging) {
+        const moveDist = Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY);
+        if (moveDist < 6) return;
+
+        const arr = this.getSlotArrayByContainer(ds.container);
+        const item = arr ? arr[ds.index] : null;
+        if (!item) {
+          this.dragState = null;
+          return;
+        }
+        const def = ITEMS[item.id];
+        if (!def) {
+          this.dragState = null;
+          return;
+        }
+
+        ds.isDragging = true;
+        ds.slotEl.classList.add('dragging-source');
+
+        const ghost = document.createElement('div');
+        ghost.id = 'drag-ghost';
+        ghost.innerHTML = `
+          <div class="slot-icon">${def.icon}</div>
+          ${item.count > 1 ? `<span class="slot-count">${item.count}</span>` : ''}
+        `;
+        document.body.appendChild(ghost);
+        ds.ghostEl = ghost;
+      }
+
+      if (ds.ghostEl) {
+        ds.ghostEl.style.left = `${e.clientX}px`;
+        ds.ghostEl.style.top = `${e.clientY}px`;
+      }
+
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const targetSlot = under ? under.closest('.slot[data-drag-container]') : null;
+
+      if (ds.hoveredSlotEl && ds.hoveredSlotEl !== targetSlot) {
+        ds.hoveredSlotEl.classList.remove('drag-over');
+      }
+      if (targetSlot && !(targetSlot.dataset.dragContainer === ds.container && Number(targetSlot.dataset.index) === ds.index)) {
+        targetSlot.classList.add('drag-over');
+        ds.hoveredSlotEl = targetSlot;
+      } else {
+        ds.hoveredSlotEl = null;
+      }
+    });
+
+    const finishDrag = (e) => {
+      const ds = this.dragState;
+      if (!ds) return;
+
+      if (ds.isDragging) {
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const targetSlot = under ? under.closest('.slot[data-drag-container]') : null;
+
+        if (targetSlot) {
+          const dstContainer = targetSlot.dataset.dragContainer;
+          const dstIndex = Number(targetSlot.dataset.index);
+          const srcArr = this.getSlotArrayByContainer(ds.container);
+          const dstArr = this.getSlotArrayByContainer(dstContainer);
+
+          if (Player.transferSlot(srcArr, ds.index, dstArr, dstIndex)) {
+            if (ds.container === 'inventory' && dstContainer === 'inventory' && this.selectedInventorySlot === ds.index) {
+              this.selectedInventorySlot = dstIndex;
+            }
+            sound.pickup();
+            this.renderHotbarUI();
+            if (!this.inventoryModal.classList.contains('hidden')) {
+              this.renderInventoryModal();
+              this.renderCraftingUI();
+            }
+            if (!this.chestModal.classList.contains('hidden')) {
+              this.renderChestModal();
+            }
+          }
+        }
+
+        this._suppressNextClick = true;
+        setTimeout(() => {
+          this._suppressNextClick = false;
+        }, 0);
+      }
+
+      if (ds.slotEl) ds.slotEl.classList.remove('dragging-source');
+      if (ds.hoveredSlotEl) ds.hoveredSlotEl.classList.remove('drag-over');
+      if (ds.ghostEl) ds.ghostEl.remove();
+      this.dragState = null;
+    };
+
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+  }
+
+  // ===================================================
+  // 焚き火・料理モーダル
+  // ===================================================
+  openCookingModal(campfire) {
+    if (this.fishing.state !== 'idle') this.cancelFishing();
+    this.activeCampfire = campfire;
+    if (this.cookingModal) {
+      this.cookingModal.classList.remove('hidden');
+      this.renderCookingModal();
+    }
+  }
+
+  closeCookingModal() {
+    this.activeCampfire = null;
+    this.cookingState.isCooking = false;
+    const progWrap = document.getElementById('cooking-progress-wrap');
+    if (progWrap) progWrap.classList.add('hidden');
+    if (this.cookingModal) {
+      this.cookingModal.classList.add('hidden');
+    }
+  }
+
+  renderCookingModal() {
+    const listEl = document.getElementById('cooking-recipe-list');
+    const previewEl = document.getElementById('cooking-preview');
+    if (!listEl || !previewEl) return;
+
+    const cookingRecipes = RECIPES.filter(r => r.category === 'cooking' || r.requiresCampfire);
+    listEl.innerHTML = '';
+
+    if (!cookingRecipes.some(r => r.id === this.selectedCookingRecipeId) && cookingRecipes.length > 0) {
+      this.selectedCookingRecipeId = cookingRecipes[0].id;
+    }
+
+    let selectedData = null;
+
+    cookingRecipes.forEach(r => {
+      const targetItem = ITEMS[r.result];
+      if (!targetItem) return;
+
+      const hasMats = this.player.hasIngredients(r.ingredients);
+      const isSelected = r.id === this.selectedCookingRecipeId;
+      if (isSelected) {
+        selectedData = { recipe: r, targetItem, hasMats };
+      }
+
+      const ingHtml = r.ingredients.map(ing => {
+        const item = ITEMS[ing.id];
+        const has = this.countPlayerItem(ing.id);
+        const ok = has >= ing.count;
+        return `<span class="mat-chip ${ok ? 'ok' : 'lack'}">${item ? item.icon : ''} ${item ? item.name : ing.id} ${has}/${ing.count}</span>`;
+      }).join('');
+
+      const card = document.createElement('div');
+      card.className = `craft-card ${hasMats ? 'can-craft' : 'cannot-craft'} ${isSelected ? 'selected-recipe' : ''}`;
+      card.innerHTML = `
+        <div class="craft-card-icon">${targetItem.icon}</div>
+        <div class="craft-details">
+          <div class="craft-name">
+            <span>${targetItem.name}</span>
+            <span style="font-size:10px; color:${hasMats ? '#34d399' : '#f87171'}; font-weight:700;">
+              ${hasMats ? '🍳調理可' : '❌素材不足'}
+            </span>
+          </div>
+          <div class="craft-mats">${ingHtml}</div>
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        if (this.cookingState.isCooking) return;
+        this.selectedCookingRecipeId = r.id;
+        this.renderCookingModal();
+      });
+
+      listEl.appendChild(card);
+    });
+
+    if (!selectedData) {
+      previewEl.innerHTML = '料理レシピが見つかりません';
+      return;
+    }
+
+    const { recipe, targetItem, hasMats } = selectedData;
+    const statChips = [];
+    if (targetItem.hungerRestore) statChips.push(`<span class="cook-stat-chip">🍖 満腹 +${targetItem.hungerRestore}</span>`);
+    if (targetItem.thirstRestore) statChips.push(`<span class="cook-stat-chip">💧 水分 +${targetItem.thirstRestore}</span>`);
+    if (targetItem.healthRestore) statChips.push(`<span class="cook-stat-chip">❤️ HP +${targetItem.healthRestore}</span>`);
+    if (targetItem.staminaRestore) statChips.push(`<span class="cook-stat-chip">⚡ スタミナ全快</span>`);
+    if (targetItem.buffLabel) statChips.push(`<span class="cook-stat-chip" style="border-color:#38bdf8; color:#7dd3fc;">${targetItem.buffLabel} (${targetItem.buffDuration}s)</span>`);
+
+    const matsHtml = recipe.ingredients.map(ing => {
+      const item = ITEMS[ing.id];
+      const has = this.countPlayerItem(ing.id);
+      const ok = has >= ing.count;
+      return `<span class="mat-chip ${ok ? 'ok' : 'lack'}">${item ? item.icon : ''} ${item ? item.name : ing.id}: <strong>${has}/${ing.count}</strong></span>`;
+    }).join('');
+
+    const canStart = hasMats && !this.cookingState.isCooking;
+    previewEl.innerHTML = `
+      <div class="preview-header">
+        <span class="preview-icon">${targetItem.icon}</span>
+        <div class="preview-title-col">
+          <div class="preview-name">${targetItem.name}</div>
+          <div class="preview-desc">${targetItem.description || ''}</div>
+        </div>
+      </div>
+      <div class="cooking-stats-row">${statChips.join('')}</div>
+      <div class="preview-mats-list">${matsHtml}</div>
+      <button id="btn-start-cooking" class="btn-craft-action" ${canStart ? '' : 'disabled'}>
+        ${this.cookingState.isCooking ? '🔥 調理中...' : '🔥 焚き火で料理する'}
+      </button>
+    `;
+
+    const cookBtn = document.getElementById('btn-start-cooking');
+    if (cookBtn && canStart) {
+      cookBtn.addEventListener('click', () => this.startCooking(recipe, targetItem));
+    }
+  }
+
+  startCooking(recipe, targetItem) {
+    if (this.cookingState.isCooking) return;
+    if (!this.player.hasIngredients(recipe.ingredients)) {
+      this.showToast('食材が足りません');
+      return;
+    }
+
+    this.player.consumeIngredients(recipe.ingredients);
+    this.cookingState = {
+      isCooking: true,
+      elapsed: 0,
+      duration: 1.0,
+      recipe,
+      targetItem
+    };
+
+    sound.cookSizzle();
+    const progWrap = document.getElementById('cooking-progress-wrap');
+    const progFill = document.getElementById('cooking-progress-fill');
+    if (progWrap) progWrap.classList.remove('hidden');
+    if (progFill) progFill.style.width = '0%';
+
+    if (this.activeCampfire) {
+      for (let i = 0; i < 8; i++) {
+        this.entities.particles.push(new Particle(
+          this.activeCampfire.x + (Math.random() - 0.5) * 14,
+          this.activeCampfire.y,
+          (Math.random() - 0.5) * 30,
+          -30 - Math.random() * 40,
+          '#fbbf24',
+          0.7,
+          3
+        ));
+      }
+    }
+
+    this.renderHotbarUI();
+    this.renderCookingModal();
+  }
+
+  updateCooking(dt) {
+    if (!this.cookingState.isCooking) return;
+    this.cookingState.elapsed += dt;
+
+    const ratio = Math.min(1, this.cookingState.elapsed / this.cookingState.duration);
+    const progFill = document.getElementById('cooking-progress-fill');
+    if (progFill) {
+      progFill.style.width = `${ratio * 100}%`;
+    }
+
+    if (this.cookingState.elapsed >= this.cookingState.duration) {
+      const { recipe, targetItem } = this.cookingState;
+      this.cookingState.isCooking = false;
+
+      const added = this.player.addItem(recipe.result, recipe.count || 1);
+      if (added < (recipe.count || 1)) {
+        this.entities.droppedItems.push(new DroppedItem(recipe.result, (recipe.count || 1) - added, this.player.x, this.player.y));
+      }
+
+      this.cookingStats.cookedCount++;
+      sound.cookDone();
+      this.showToast(`🍳 ${targetItem.name} が完成しました！`);
+
+      const progWrap = document.getElementById('cooking-progress-wrap');
+      if (progWrap) progWrap.classList.add('hidden');
+
+      this.renderHotbarUI();
+      if (this.cookingModal && !this.cookingModal.classList.contains('hidden')) {
+        this.renderCookingModal();
+      }
+    }
+  }
+
+  // ===================================================
+  // 釣りシステム
+  // ===================================================
+  findFishingTarget() {
+    // 1. マウスで水辺を指している場合
+    if (this.renderer3d.hasGroundIntersection) {
+      const mx = this.input.mouseWorldX;
+      const my = this.input.mouseWorldY;
+      const dist = Math.hypot(mx - this.player.x, my - this.player.y);
+      if (dist >= 24 && dist <= 230) {
+        const mtx = Math.floor(mx / TILE_SIZE);
+        const mty = Math.floor(my / TILE_SIZE);
+        if (this.world.isWater(mtx, mty)) {
+          return { x: mx, y: my };
+        }
+      }
+    }
+
+    // 2. プレイヤーの向いている方向前方を探索
+    for (let d = 52; d <= 185; d += 24) {
+      const sx = this.player.x + Math.cos(this.player.angle) * d;
+      const sy = this.player.y + Math.sin(this.player.angle) * d;
+      const tx = Math.floor(sx / TILE_SIZE);
+      const ty = Math.floor(sy / TILE_SIZE);
+      if (this.world.isWater(tx, ty)) {
+        return { x: sx, y: sy };
+      }
+    }
+
+    // 3. プレイヤー周囲3タイル以内の最も近い水タイルを検索
+    const ptx = Math.floor(this.player.x / TILE_SIZE);
+    const pty = Math.floor(this.player.y / TILE_SIZE);
+    let best = null;
+    let bestDist = Infinity;
+
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const tx = ptx + dx;
+        const ty = pty + dy;
+        if (this.world.isWater(tx, ty)) {
+          const cx = tx * TILE_SIZE + TILE_SIZE / 2;
+          const cy = ty * TILE_SIZE + TILE_SIZE / 2;
+          const dist = Math.hypot(cx - this.player.x, cy - this.player.y);
+          if (dist <= 175 && dist < bestDist) {
+            bestDist = dist;
+            best = { x: cx, y: cy };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  handleFishingAction() {
+    if (this.fishing.state === 'waiting') {
+      this.cancelFishing('🎣 まだ魚が食いついていませんでした');
+      return true;
+    }
+
+    if (this.fishing.state === 'biting') {
+      this.finishFishingCatch();
+      return true;
+    }
+
+    const target = this.findFishingTarget();
+    if (!target) {
+      this.showToast('🎣 水辺（海・浅瀬）の近くで釣り竿を使ってください');
+      return false;
+    }
+
+    this.player.angle = Math.atan2(target.y - this.player.y, target.x - this.player.x);
+    this.fishing = {
+      state: 'waiting',
+      bobberX: target.x,
+      bobberY: target.y,
+      castOriginX: this.player.x,
+      castOriginY: this.player.y,
+      waitTimer: 2.0 + Math.random() * 3.2,
+      biteWindow: 0,
+      maxBiteWindow: 2.6,
+      rippleTimer: 0
+    };
+    this.player.isFishing = true;
+
+    sound.splash();
+    for (let i = 0; i < 6; i++) {
+      this.entities.particles.push(new Particle(
+        target.x,
+        target.y,
+        (Math.random() - 0.5) * 60,
+        -25 - Math.random() * 30,
+        '#bae6fd',
+        0.5,
+        2.5
+      ));
+    }
+    this.renderFishingHUD();
+    return true;
+  }
+
+  finishFishingCatch() {
+    const roll = Math.random();
+    let caughtId = 'raw_fish';
+    if (roll < 0.45) {
+      caughtId = 'raw_fish';
+    } else if (roll < 0.67) {
+      caughtId = 'shrimp';
+    } else if (roll < 0.85) {
+      caughtId = 'seaweed';
+    } else if (roll < 0.97) {
+      caughtId = 'salmon';
+    } else {
+      caughtId = 'iron_ore';
+    }
+
+    const def = ITEMS[caughtId];
+    const added = this.player.addItem(caughtId, 1);
+    if (added <= 0) {
+      this.entities.droppedItems.push(new DroppedItem(caughtId, 1, this.player.x, this.player.y));
+    }
+
+    this.player.reduceHeldItemDurability();
+    this.fishingStats.caughtCount++;
+    sound.fishCatch();
+
+    for (let i = 0; i < 10; i++) {
+      this.entities.particles.push(new Particle(
+        this.fishing.bobberX,
+        this.fishing.bobberY,
+        (Math.random() - 0.5) * 90,
+        -40 - Math.random() * 40,
+        '#38bdf8',
+        0.65,
+        3
+      ));
+    }
+    this.entities.popups.push(new PopupText(`🎣 ${def.icon} ${def.name}!`, this.player.x, this.player.y, '#38bdf8'));
+    this.showToast(`🎣 ${def.icon} ${def.name} を釣り上げました！`);
+
+    this.fishing.state = 'idle';
+    this.player.isFishing = false;
+    this.renderFishingHUD();
+    this.renderHotbarUI();
+  }
+
+  cancelFishing(reason = '') {
+    this.fishing.state = 'idle';
+    this.player.isFishing = false;
+    this.renderFishingHUD();
+    if (reason) {
+      this.showToast(reason);
+    }
+  }
+
+  updateFishing(dt) {
+    if (this.fishing.state === 'idle') {
+      this.player.isFishing = false;
+      return;
+    }
+
+    const held = this.player.getHeldItem();
+    const heldDef = held ? ITEMS[held.id] : null;
+    if (!heldDef || heldDef.toolType !== 'fishing_rod') {
+      this.cancelFishing('🎣 釣り竿を外したため釣りを中断しました');
+      return;
+    }
+
+    const movedDist = Math.hypot(this.player.x - this.fishing.castOriginX, this.player.y - this.fishing.castOriginY);
+    if (movedDist > 42) {
+      this.cancelFishing('🎣 移動したため釣りを中断しました');
+      return;
+    }
+
+    this.player.isFishing = true;
+
+    if (this.fishing.state === 'waiting') {
+      this.fishing.waitTimer -= dt;
+      this.fishing.rippleTimer += dt;
+      if (this.fishing.rippleTimer >= 0.7) {
+        this.fishing.rippleTimer = 0;
+        this.entities.particles.push(new Particle(
+          this.fishing.bobberX + (Math.random() - 0.5) * 10,
+          this.fishing.bobberY + (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 18,
+          -10,
+          '#e0f2fe',
+          0.45,
+          2
+        ));
+      }
+
+      if (this.fishing.waitTimer <= 0) {
+        this.fishing.state = 'biting';
+        this.fishing.biteWindow = this.fishing.maxBiteWindow;
+        sound.fishBite();
+        this.entities.popups.push(new PopupText('❗ ヒット!', this.fishing.bobberX, this.fishing.bobberY, '#facc15'));
+        for (let i = 0; i < 8; i++) {
+          this.entities.particles.push(new Particle(
+            this.fishing.bobberX,
+            this.fishing.bobberY,
+            (Math.random() - 0.5) * 75,
+            -35 - Math.random() * 25,
+            '#bae6fd',
+            0.55,
+            3
+          ));
+        }
+        this.renderFishingHUD();
+      }
+    } else if (this.fishing.state === 'biting') {
+      this.fishing.biteWindow -= dt;
+      if (this.fishingTimerFill) {
+        const pct = Math.max(0, (this.fishing.biteWindow / this.fishing.maxBiteWindow) * 100);
+        this.fishingTimerFill.style.width = `${pct}%`;
+      }
+      if (this.fishing.biteWindow <= 0) {
+        this.cancelFishing('🐟 魚に逃げられてしまった…');
+      }
+    }
+  }
+
+  renderFishingHUD() {
+    if (!this.fishingHud) return;
+    if (this.fishing.state === 'idle') {
+      this.fishingHud.classList.add('hidden');
+      this.fishingHud.classList.remove('biting');
+      if (this.fishingTimerTrack) this.fishingTimerTrack.classList.add('hidden');
+      return;
+    }
+
+    this.fishingHud.classList.remove('hidden');
+    if (this.fishing.state === 'waiting') {
+      this.fishingHud.classList.remove('biting');
+      if (this.fishingStatusText) this.fishingStatusText.textContent = '🎣 魚を待っています…（もう一度押すと中断）';
+      if (this.fishingTimerTrack) this.fishingTimerTrack.classList.add('hidden');
+    } else if (this.fishing.state === 'biting') {
+      this.fishingHud.classList.add('biting');
+      if (this.fishingStatusText) this.fishingStatusText.textContent = '🐟 ヒット！ クリック / Space / タップで釣り上げろ！';
+      if (this.fishingTimerTrack) this.fishingTimerTrack.classList.remove('hidden');
+      if (this.fishingTimerFill) this.fishingTimerFill.style.width = '100%';
+    }
   }
 
   respawn() {
@@ -1062,10 +1763,15 @@ class Game {
       }
       this.handleRightClickAction();
     } else if (type === 'interact') {
-      // ドア・チェストの開閉または水分補給
+      if (this.fishing.state !== 'idle') {
+        this.handleFishingAction();
+        return;
+      }
+
+      // ドア・チェスト・焚き火の開閉または水分補給
       let interacted = false;
 
-      // 近くのドア・チェストを検索
+      // 近くのドア・チェスト・焚き火を検索
       for (let i = 0; i < this.entities.buildings.length; i++) {
         const b = this.entities.buildings[i];
         const dist = Math.hypot(this.player.x - b.x, this.player.y - b.y);
@@ -1078,6 +1784,10 @@ class Game {
             break;
           } else if (b.type === 'chest') {
             this.openChest(b);
+            interacted = true;
+            break;
+          } else if (b.type === 'campfire') {
+            this.openCookingModal(b);
             interacted = true;
             break;
           }
@@ -1134,6 +1844,8 @@ class Game {
 
     this.world.update(dt);
     this.player.update(dt, this.input, this.world, this.entities.buildings);
+    this.updateCooking(dt);
+    this.updateFishing(dt);
 
     // ドロップアイテム処理
     for (let i = this.entities.droppedItems.length - 1; i >= 0; i--) {
@@ -1228,15 +1940,76 @@ class Game {
     this.staminaBar.style.width = `${(this.player.stamina / this.player.maxStamina) * 100}%`;
     this.staminaText.textContent = `${Math.ceil(this.player.stamina)}`;
 
+    // 料理バフ表示更新
+    if (this.buffBar) {
+      const buffs = [];
+      if (this.player.buffs.staminaSave > 0) {
+        buffs.push(`<span class="buff-pill">⚡ スタミナ節約 ${Math.ceil(this.player.buffs.staminaSave)}s</span>`);
+      }
+      if (this.player.buffs.regen > 0) {
+        buffs.push(`<span class="buff-pill">💚 体力自然回復 ${Math.ceil(this.player.buffs.regen)}s</span>`);
+      }
+      if (this.player.buffs.attackBoost > 0) {
+        buffs.push(`<span class="buff-pill">⚔️ 攻撃力UP ${Math.ceil(this.player.buffs.attackBoost)}s</span>`);
+      }
+      this.buffBar.innerHTML = buffs.join('');
+    }
+
     this.dayCounter.textContent = `Day ${this.world.dayCount}`;
     this.clockDisplay.textContent = this.world.getTimeFormatted();
-    this.sunMoonIcon.textContent = this.world.isNight() ? '🌙' : '☀️';
+
+    // 時間帯の詳細情報（アイコン・時間帯名称・スタイル）
+    const phaseInfo = this.world.getTimePhaseInfo ? this.world.getTimePhaseInfo() : {
+      id: this.world.isNight() ? 'night' : 'noon',
+      name: this.world.isNight() ? '夜' : '昼',
+      icon: this.world.isNight() ? '🌙' : '☀️'
+    };
+
+    this.sunMoonIcon.textContent = phaseInfo.icon;
+    if (this.timePhaseBadge) {
+      this.timePhaseBadge.textContent = phaseInfo.name;
+    }
+    if (this.timeDisplay && this.currentTimePhaseId !== phaseInfo.id) {
+      this.timeDisplay.className = `hud-pill phase-${phaseInfo.id}`;
+      this.currentTimePhaseId = phaseInfo.id;
+    }
+
+    // 朝・夕暮れ・夜の移り変わり通知
+    this.checkTimePhaseAnnouncements(phaseInfo);
 
     const q = this.quests[this.currentQuestIdx];
     this.questText.textContent = q ? q.text : '全目標クリア！自由な開拓を楽しもう！';
 
     // ミニマップ描画
     this.world.renderMinimap(this.minimapCanvas, this.player.x, this.player.y);
+  }
+
+  // 時間の移り変わり（朝・夕暮れ・夜）をプレイヤーに知らせる通知
+  checkTimePhaseAnnouncements(phaseInfo) {
+    const currentDay = this.world.dayCount;
+    const currentPhase = phaseInfo.id;
+    const announceKey = `${currentDay}_${currentPhase}`;
+    if (this.lastAnnouncedKey === announceKey) return;
+
+    if (currentPhase === 'dawn' || currentPhase === 'morning') {
+      if (this.lastAnnouncedPhase !== 'morning' && this.lastAnnouncedPhase !== 'dawn') {
+        this.lastAnnouncedKey = announceKey;
+        this.lastAnnouncedPhase = 'morning';
+        this.showToast(`🌅 朝が訪れました（Day ${currentDay}）`);
+      }
+    } else if (currentPhase === 'sunset') {
+      if (this.lastAnnouncedPhase !== 'sunset') {
+        this.lastAnnouncedKey = announceKey;
+        this.lastAnnouncedPhase = 'sunset';
+        this.showToast('🌇 日が傾いてきました。夜の準備を整えましょう');
+      }
+    } else if (currentPhase === 'night' || currentPhase === 'dusk') {
+      if (this.lastAnnouncedPhase !== 'night' && this.lastAnnouncedPhase !== 'dusk') {
+        this.lastAnnouncedKey = announceKey;
+        this.lastAnnouncedPhase = 'night';
+        this.showToast('🌙 夜になりました。危険な生物にご注意ください');
+      }
+    }
   }
 
   // 3D レンダリング
@@ -1269,6 +2042,9 @@ class Game {
     const held = this.player.getHeldItem();
     const heldDef = held ? ITEMS[held.id] : null;
     this.renderer3d.updatePlacementPreview(heldDef, true);
+
+    // 釣りの3D浮き・釣り糸の更新
+    this.renderer3d.updateFishingVisuals(this.fishing);
 
     // Three.js レンダリング実行
     this.renderer3d.render();

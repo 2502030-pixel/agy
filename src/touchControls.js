@@ -158,9 +158,16 @@ export class TouchControls {
     if (!gameContainer) return;
 
     gameContainer.addEventListener('touchstart', (e) => {
-      // ボタンやモーダル上のタッチは無視
+      // ボタンやモーダル、ホットバー上のタッチは無視
       const target = e.target;
-      if (target.closest('.hud-panel') || target.closest('.modal') || target.closest('#mobile-controls') || target.closest('#toast-container')) {
+      if (
+        target.closest('.hud-panel') ||
+        target.closest('.modal') ||
+        target.closest('#mobile-controls') ||
+        target.closest('#toast-container') ||
+        target.closest('#bottom-bar') ||
+        target.closest('.slot')
+      ) {
         return;
       }
 

@@ -36,13 +36,58 @@ export class Player {
     this.addItem('stick', 2);
     this.addItem('berry', 3);
 
-    // アニメーション
+    // アニメーション・状態
     this.isAttacking = false;
+    this.isFishing = false;
     this.swingProgress = 0;
     this.attackCooldown = 0;
     this.walkAnimTime = 0;
     this.isMoving = false;
     this.facing = 1; // 1: 右向き, -1: 左向き
+
+    // 料理バフ（秒数）
+    this.buffs = {
+      staminaSave: 0,
+      regen: 0,
+      attackBoost: 0
+    };
+  }
+
+  /**
+   * 2つのスロット配列間でアイテムを移動・スタック結合・入れ替えする
+   */
+  static transferSlot(fromArr, fromIdx, toArr, toIdx) {
+    if (!fromArr || !toArr) return false;
+    if (fromIdx < 0 || fromIdx >= fromArr.length || toIdx < 0 || toIdx >= toArr.length) return false;
+    if (fromArr === toArr && fromIdx === toIdx) return false;
+
+    const src = fromArr[fromIdx];
+    const dst = toArr[toIdx];
+    if (!src) return false;
+
+    if (!dst) {
+      toArr[toIdx] = src;
+      fromArr[fromIdx] = null;
+      return true;
+    }
+
+    const srcDef = ITEMS[src.id];
+    const maxStack = srcDef ? (srcDef.maxStack || 1) : 1;
+    if (src.id === dst.id && maxStack > 1 && dst.count < maxStack) {
+      const canAdd = maxStack - dst.count;
+      const moveCount = Math.min(canAdd, src.count);
+      dst.count += moveCount;
+      src.count -= moveCount;
+      if (src.count <= 0) {
+        fromArr[fromIdx] = null;
+      }
+      return true;
+    }
+
+    // 入れ替え
+    toArr[toIdx] = src;
+    fromArr[fromIdx] = dst;
+    return true;
   }
 
   getHeldItem() {
@@ -167,9 +212,10 @@ export class Player {
     const isSprinting = input.keys['ShiftLeft'] || input.keys['ShiftRight'] || !!input.isSprinting;
 
     let currentSpeed = this.baseSpeed;
+    const staminaCostRate = (this.buffs.staminaSave > 0) ? 7.5 : 15;
     if (this.isMoving && isSprinting && this.stamina > 5) {
       currentSpeed = this.sprintSpeed;
-      this.stamina = Math.max(0, this.stamina - 15 * dt);
+      this.stamina = Math.max(0, this.stamina - staminaCostRate * dt);
     } else {
       this.stamina = Math.min(this.maxStamina, this.stamina + 20 * dt);
     }
@@ -274,6 +320,16 @@ export class Player {
     this.hunger = Math.max(0, this.hunger - (100 / 480) * dt);
     this.thirst = Math.max(0, this.thirst - (100 / 360) * dt);
 
+    // 料理バフタイマー更新
+    if (this.buffs.staminaSave > 0) this.buffs.staminaSave = Math.max(0, this.buffs.staminaSave - dt);
+    if (this.buffs.attackBoost > 0) this.buffs.attackBoost = Math.max(0, this.buffs.attackBoost - dt);
+    if (this.buffs.regen > 0) {
+      this.buffs.regen = Math.max(0, this.buffs.regen - dt);
+      if (this.hp < this.maxHp) {
+        this.hp = Math.min(this.maxHp, this.hp + 3.5 * dt);
+      }
+    }
+
     if (this.hunger <= 0 || this.thirst <= 0) {
       this.takeDamage(2.5 * dt, this.hunger <= 0 ? '飢餓' : '脱水症状');
     } else if (this.hunger > 75 && this.thirst > 75 && this.hp < this.maxHp) {
@@ -284,6 +340,8 @@ export class Player {
     if (tileUnder === 1 && input.justPressedWater) {
       this.thirst = Math.min(this.maxThirst, this.thirst + 40);
       sound.drink();
+      input.justPressedWater = false;
+    } else {
       input.justPressedWater = false;
     }
   }
@@ -302,10 +360,12 @@ export class Player {
     const hitX = this.x + Math.cos(this.angle) * reach;
     const hitY = this.y + Math.sin(this.angle) * reach;
 
+    const dmgMult = this.buffs.attackBoost > 0 ? 1.4 : 1.0;
+
     for (let i = entities.enemies.length - 1; i >= 0; i--) {
       const e = entities.enemies[i];
       if (Math.hypot(hitX - e.x, hitY - e.y) < e.radius + 20) {
-        const dmg = itemDef ? itemDef.damage || 6 : 6;
+        const dmg = Math.round((itemDef ? itemDef.damage || 6 : 6) * dmgMult);
         e.hp -= dmg;
         e.hitShake = 1.0;
         sound.hitEnemy();
@@ -337,7 +397,7 @@ export class Player {
     for (let i = entities.animals.length - 1; i >= 0; i--) {
       const a = entities.animals[i];
       if (Math.hypot(hitX - a.x, hitY - a.y) < a.radius + 20) {
-        const dmg = itemDef ? itemDef.damage || 6 : 6;
+        const dmg = Math.round((itemDef ? itemDef.damage || 6 : 6) * dmgMult);
         a.hp -= dmg;
         a.fleeTimer = 3.0;
         sound.hitEnemy();
@@ -419,10 +479,24 @@ export class Player {
     if (itemDef.type === 'food') {
       this.hunger = Math.min(this.maxHunger, this.hunger + itemDef.hungerRestore);
       this.thirst = Math.min(this.maxThirst, this.thirst + (itemDef.thirstRestore || 0));
-      this.hp = Math.min(this.maxHp, this.hp + (itemDef.healthRestore || 0));
+      this.hp = Math.max(0, Math.min(this.maxHp, this.hp + (itemDef.healthRestore || 0)));
+      if (itemDef.staminaRestore) {
+        this.stamina = Math.min(this.maxStamina, this.stamina + itemDef.staminaRestore);
+      }
+      if (itemDef.buffType && itemDef.buffDuration) {
+        this.buffs[itemDef.buffType] = Math.max(this.buffs[itemDef.buffType] || 0, itemDef.buffDuration);
+      }
       sound.eat();
       popups.push(new PopupText(`+${itemDef.hungerRestore} 満腹度`, this.x, this.y, '#ffa726'));
+      if (itemDef.buffLabel) {
+        popups.push(new PopupText(itemDef.buffLabel, this.x, this.y - 18, '#38bdf8'));
+      }
       this.removeItem(this.selectedSlot, 1);
+      if (this.hp <= 0 && !this.isDead) {
+        this.isDead = true;
+        this.deathReason = '食中毒により力尽きた';
+        sound.gameOver();
+      }
     } else if (itemDef.type === 'medical') {
       if (this.hp >= this.maxHp) return;
       this.hp = Math.min(this.maxHp, this.hp + itemDef.healthRestore);

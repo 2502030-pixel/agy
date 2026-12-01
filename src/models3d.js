@@ -394,6 +394,33 @@ export function createHeldToolMesh(itemId) {
     const stick = new THREE.Mesh(stickGeom, materials.wood);
     stick.position.y = 0.2;
     group.add(stick);
+  } else if (itemId === 'fishing_rod') {
+    // 釣り竿
+    const gripGeom = new THREE.CylinderGeometry(0.045, 0.05, 0.35, 7);
+    const grip = new THREE.Mesh(gripGeom, materials.rope);
+    grip.position.y = 0.08;
+    group.add(grip);
+
+    // リール
+    const reelGeom = new THREE.CylinderGeometry(0.08, 0.08, 0.08, 10);
+    reelGeom.rotateZ(Math.PI / 2);
+    const reel = new THREE.Mesh(reelGeom, materials.ironDark);
+    reel.position.set(0.06, 0.22, 0.04);
+    group.add(reel);
+
+    // 竿本体（細長くしなる）
+    const rodGeom = new THREE.CylinderGeometry(0.014, 0.036, 1.55, 6);
+    const rod = new THREE.Mesh(rodGeom, materials.woodLight);
+    rod.position.y = 0.96;
+    rod.castShadow = true;
+    group.add(rod);
+
+    // 竿先のガイドリング
+    const tipGeom = new THREE.SphereGeometry(0.035, 6, 6);
+    const tip = new THREE.Mesh(tipGeom, materials.gold);
+    tip.position.y = 1.74;
+    group.add(tip);
+    group.userData.rodTip = tip;
   }
 
   return group;
@@ -1091,9 +1118,19 @@ export function createDroppedItemModel(itemId) {
   } else if (itemId === 'berry') {
     geom = new THREE.SphereGeometry(0.2, 6, 6);
     mat = materials.berry;
-  } else if (itemId === 'meat' || itemId === 'cooked_meat') {
+  } else if (itemId === 'raw_meat' || itemId === 'cooked_meat') {
     geom = new THREE.BoxGeometry(0.35, 0.15, 0.28);
     mat = (itemId === 'cooked_meat') ? materials.trunk : materials.rabbitEarInner;
+  } else if (itemId === 'raw_fish' || itemId === 'salmon' || itemId === 'cooked_fish' || itemId === 'grilled_salmon') {
+    geom = new THREE.SphereGeometry(0.22, 7, 5);
+    geom.scale(1.5, 0.55, 0.75);
+    mat = (itemId === 'salmon' || itemId === 'grilled_salmon') ? materials.berry : materials.iron;
+  } else if (itemId === 'shrimp' || itemId === 'grilled_shrimp') {
+    geom = new THREE.TorusGeometry(0.14, 0.06, 5, 8, Math.PI * 1.3);
+    mat = materials.fire;
+  } else if (itemId === 'seaweed') {
+    geom = new THREE.BoxGeometry(0.3, 0.08, 0.35);
+    mat = materials.leafDark;
   } else {
     geom = new THREE.BoxGeometry(0.32, 0.32, 0.32);
     mat = materials.woodPlank;
@@ -1103,5 +1140,50 @@ export function createDroppedItemModel(itemId) {
   mesh.castShadow = true;
   group.add(mesh);
 
+  return group;
+}
+
+// 釣りの浮き（ボバー）3D モデル
+export function createFishingBobberModel() {
+  const group = new THREE.Group();
+
+  // 下半分（白）
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3, emissive: 0x550000 });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+
+  const bottomHalf = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    whiteMat
+  );
+  group.add(bottomHalf);
+
+  // 上半分（赤）
+  const topHalf = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    redMat
+  );
+  group.add(topHalf);
+
+  // 浮きの先端アンテナ
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 6), materials.gold);
+  antenna.position.y = 0.22;
+  group.add(antenna);
+
+  // 水面波紋リング
+  const rippleGeom = new THREE.RingGeometry(0.28, 0.42, 18);
+  rippleGeom.rotateX(-Math.PI / 2);
+  const ripple = new THREE.Mesh(rippleGeom, ringMat);
+  ripple.position.y = 0.02;
+  group.add(ripple);
+
+  // ヒット時の警告サイン（黄色いダイヤ型マーカー）
+  const alertMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const alertMarker = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), alertMat);
+  alertMarker.position.y = 0.78;
+  alertMarker.visible = false;
+  group.add(alertMarker);
+
+  group.userData = { ripple, alertMarker };
   return group;
 }

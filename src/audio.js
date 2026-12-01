@@ -132,6 +132,40 @@ class SoundManager {
     this.playTone(400, 'sine', 0.1, 0.1, 300);
   }
 
+  // 釣り：竿を振る・水しぶき
+  splash() {
+    this.playNoise(0.22, 0.22, 1800);
+    this.playTone(520, 'sine', 0.12, 0.12, 220);
+  }
+
+  // 釣り：魚がヒットした合図
+  fishBite() {
+    this.playTone(680, 'triangle', 0.09, 0.22, 920);
+    setTimeout(() => this.playTone(960, 'triangle', 0.12, 0.24, 1180), 90);
+  }
+
+  // 釣り：釣り上げ成功
+  fishCatch() {
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playTone(freq, 'sine', 0.14, 0.16);
+      }, idx * 70);
+    });
+  }
+
+  // 料理：ジュ〜ッと焼く音
+  cookSizzle() {
+    this.playNoise(0.45, 0.18, 2800);
+    this.playTone(260, 'triangle', 0.1, 0.1, 340);
+  }
+
+  // 料理：完成音
+  cookDone() {
+    this.playTone(587, 'sine', 0.1, 0.16);
+    setTimeout(() => this.playTone(880, 'sine', 0.22, 0.18), 110);
+  }
+
   // プレイヤーダメージ
   playerHurt() {
     this.playTone(180, 'sawtooth', 0.2, 0.25, 90);

@@ -9,8 +9,9 @@ import {
   createBuildingModel,
   createAnimalModel,
   createEnemyModel,
-  createDroppedItemModel
-} from './models3d.js?v=20261117_night_lighting';
+  createDroppedItemModel,
+  createFishingBobberModel
+} from './models3d.js?v=20261201_features';
 import { TILE_SIZE, BIOMES } from './world.js';
 import { ITEMS } from './items.js';
 
@@ -341,6 +342,7 @@ export class Renderer3D {
 
     this.initReticle();
     this.initPlacementPreview();
+    this.initFishingVisuals();
 
     // リサイズハンドラ
     window.addEventListener('resize', () => this.onWindowResize());
@@ -836,6 +838,9 @@ export class Renderer3D {
       const progress = player.swingProgress; // 0 -> 1
       const armAngle = -Math.sin(progress * Math.PI) * 1.6;
       this.player3D.rightArm.rotation.x = armAngle;
+    } else if (player.isFishing) {
+      // 釣り竿を構えるポーズ
+      this.player3D.rightArm.rotation.x = -0.85 + Math.sin(performance.now() * 0.004) * 0.04;
     }
   }
 
@@ -1126,6 +1131,83 @@ export class Renderer3D {
       });
       this.previewGroup.add(model);
     }
+  }
+
+  // 釣りの3D浮き＆釣り糸の初期化
+  initFishingVisuals() {
+    this.fishingBobber = createFishingBobberModel();
+    this.fishingBobber.visible = false;
+    this.scene.add(this.fishingBobber);
+
+    const lineGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+      new THREE.Vector3()
+    ]);
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.85 });
+    this.fishingLine = new THREE.Line(lineGeom, lineMat);
+    this.fishingLine.visible = false;
+    this.fishingLine.frustumCulled = false;
+    this.scene.add(this.fishingLine);
+  }
+
+  // 釣りの3Dビジュアル更新
+  updateFishingVisuals(fishingState) {
+    if (!this.fishingBobber || !this.fishingLine) return;
+
+    if (!fishingState || fishingState.state === 'idle') {
+      this.fishingBobber.visible = false;
+      this.fishingLine.visible = false;
+      return;
+    }
+
+    const bx = fishingState.bobberX * WORLD_SCALE;
+    const bz = fishingState.bobberY * WORLD_SCALE;
+    const now = performance.now();
+    const isBiting = fishingState.state === 'biting';
+
+    const waveY = 0.05 + Math.sin(now * 0.0015) * 0.08;
+    const bobOffset = isBiting
+      ? -0.22 + Math.sin(now * 0.035) * 0.14
+      : Math.sin(now * 0.005) * 0.05;
+
+    this.fishingBobber.visible = true;
+    this.fishingBobber.position.set(bx, waveY + bobOffset, bz);
+
+    if (this.fishingBobber.userData.ripple) {
+      const pulse = isBiting
+        ? 1.0 + ((now * 0.004) % 1.4)
+        : 0.8 + Math.sin(now * 0.004) * 0.25;
+      this.fishingBobber.userData.ripple.scale.set(pulse, pulse, 1);
+    }
+    if (this.fishingBobber.userData.alertMarker) {
+      this.fishingBobber.userData.alertMarker.visible = isBiting;
+      this.fishingBobber.userData.alertMarker.rotation.y = now * 0.008;
+      this.fishingBobber.userData.alertMarker.position.y = 0.78 + Math.sin(now * 0.02) * 0.12;
+    }
+
+    // 竿先から浮きまでの釣り糸を更新
+    const startPos = new THREE.Vector3();
+    const toolMesh = this.player3D.toolSlot.children[0];
+    if (toolMesh && toolMesh.userData && toolMesh.userData.rodTip) {
+      toolMesh.userData.rodTip.getWorldPosition(startPos);
+    } else {
+      this.player3D.toolSlot.getWorldPosition(startPos);
+    }
+
+    const endPos = new THREE.Vector3(bx, waveY + bobOffset + 0.16, bz);
+    const midPos = new THREE.Vector3(
+      (startPos.x + endPos.x) * 0.5,
+      Math.min(startPos.y, endPos.y) + (isBiting ? 0.05 : 0.35),
+      (startPos.z + endPos.z) * 0.5
+    );
+
+    const posAttr = this.fishingLine.geometry.getAttribute('position');
+    posAttr.setXYZ(0, startPos.x, startPos.y, startPos.z);
+    posAttr.setXYZ(1, midPos.x, midPos.y, midPos.z);
+    posAttr.setXYZ(2, endPos.x, endPos.y, endPos.z);
+    posAttr.needsUpdate = true;
+    this.fishingLine.visible = true;
   }
 
   // レンダリング実行
