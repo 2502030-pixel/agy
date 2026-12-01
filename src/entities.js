@@ -82,16 +82,50 @@ export class Building {
     this.type = type;
     this.x = x;
     this.y = y;
-    this.radius = 20;
+    this.radius = type === 'farmland' ? 22 : 20;
     this.isOpen = false;
     this.chestItems = type === 'chest' ? new Array(18).fill(null) : null;
-    this.hp = type === 'wall' ? 150 : (type === 'door' ? 100 : 50);
+    this.hp = type === 'wall' ? 150 : (type === 'door' ? 100 : (type === 'farmland' ? 80 : 50));
     this.maxHp = this.hp;
     this.animTime = Math.random() * 10;
+
+    // 畑（farmland）専用ステート
+    if (type === 'farmland') {
+      this.cropId = null;
+      this.growth = 0;
+      this.stage = 0;
+      this.watered = false;
+      this.waterTimer = 0;
+    }
   }
 
   update(dt, particles) {
     this.animTime += dt;
+
+    if (this.type === 'farmland') {
+      if (this.watered) {
+        this.waterTimer -= dt;
+        if (this.waterTimer <= 0) {
+          this.watered = false;
+          this.waterTimer = 0;
+        }
+      }
+      if (this.cropId && this.growth < 1.0) {
+        const growthRate = (this.watered ? 2.5 : 1.0) / 42.0;
+        this.growth = Math.min(1.0, this.growth + growthRate * dt);
+        this.stage = this.growth >= 1.0 ? 3 : (this.growth >= 0.66 ? 2 : (this.growth >= 0.33 ? 1 : 0));
+      } else if (this.cropId && this.stage >= 3 && Math.random() < 0.08) {
+        particles.push(new Particle(
+          this.x + (Math.random() - 0.5) * 20,
+          this.y + (Math.random() - 0.5) * 20,
+          0,
+          -18 - Math.random() * 15,
+          '#fde047',
+          0.7,
+          2.2
+        ));
+      }
+    }
 
     if (this.type === 'campfire' || this.type === 'torch') {
       if (Math.random() < 0.3) {

@@ -43,6 +43,16 @@ export const materials = {
   gold: new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 }),
   rope: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 }),
 
+  // 農業・作物マテリアル
+  soilDry: new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.95, flatShading: true }),
+  soilWet: new THREE.MeshStandardMaterial({ color: 0x3b2313, roughness: 0.55, metalness: 0.08, flatShading: true }),
+  sproutGreen: new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.6, flatShading: true }),
+  wheatGold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, flatShading: true }),
+  carrotOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5, flatShading: true }),
+  tomatoRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.1 }),
+  potatoFlower: new THREE.MeshStandardMaterial({ color: 0xfaf5ff, roughness: 0.5 }),
+  wateringCanBlue: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.4, metalness: 0.25 }),
+
   // 炎・発光マテリアル
   fire: new THREE.MeshBasicMaterial({ color: 0xf97316 }),
   fireCore: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
@@ -421,6 +431,36 @@ export function createHeldToolMesh(itemId) {
     tip.position.y = 1.74;
     group.add(tip);
     group.userData.rodTip = tip;
+  } else if (itemId === 'wooden_hoe' || itemId === 'stone_hoe') {
+    // クワ
+    const handleGeom = new THREE.CylinderGeometry(0.032, 0.042, 1.05, 6);
+    const handle = new THREE.Mesh(handleGeom, materials.wood);
+    handle.position.y = 0.28;
+    group.add(handle);
+
+    const headMat = itemId === 'stone_hoe' ? materials.rock : materials.woodPlank;
+    const bladeGeom = new THREE.BoxGeometry(0.32, 0.09, 0.16);
+    const blade = new THREE.Mesh(bladeGeom, headMat);
+    blade.position.set(0.14, 0.76, 0);
+    blade.rotation.z = -0.35;
+    blade.castShadow = true;
+    group.add(blade);
+  } else if (itemId === 'watering_can') {
+    // じょうろ
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 10), materials.wateringCanBlue);
+    body.position.y = 0.15;
+    body.castShadow = true;
+    group.add(body);
+
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.32, 8), materials.wateringCanBlue);
+    spout.position.set(0.18, 0.24, 0);
+    spout.rotation.z = -Math.PI / 3;
+    group.add(spout);
+
+    const rose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.06, 8), materials.gold);
+    rose.position.set(0.32, 0.32, 0);
+    rose.rotation.z = Math.PI / 6;
+    group.add(rose);
   }
 
   return group;
@@ -826,8 +866,162 @@ export function createBuildingModel(type) {
     const lock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.08), materials.gold);
     lock.position.set(0, 0.48, 0.42);
     group.add(lock);
+  } else if (type === 'farmland') {
+    // 耕された畑のベッド（木枠＋畝のある土）
+    const frameMat = materials.wood;
+    const borderL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 1.75), frameMat);
+    borderL.position.set(-0.82, 0.09, 0);
+    const borderR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 1.75), frameMat);
+    borderR.position.set(0.82, 0.09, 0);
+    const borderT = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.18, 0.12), frameMat);
+    borderT.position.set(0, 0.09, -0.82);
+    const borderB = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.18, 0.12), frameMat);
+    borderB.position.set(0, 0.09, 0.82);
+    group.add(borderL, borderR, borderT, borderB);
+
+    const soilBase = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.12, 1.54), materials.soilDry);
+    soilBase.position.y = 0.06;
+    soilBase.receiveShadow = true;
+    group.add(soilBase);
+
+    // 3本の畝（うね）
+    const ridges = [];
+    for (let r = -1; r <= 1; r++) {
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.09, 0.34), materials.soilDry);
+      ridge.position.set(0, 0.14, r * 0.46);
+      ridge.receiveShadow = true;
+      ridge.castShadow = true;
+      group.add(ridge);
+      ridges.push(ridge);
+    }
+
+    const cropContainer = new THREE.Group();
+    cropContainer.position.y = 0.18;
+    group.add(cropContainer);
+
+    group.userData.soilMeshes = [soilBase, ...ridges];
+    group.userData.cropContainer = cropContainer;
+    group.userData.lastCropKey = '';
   }
 
+  return group;
+}
+
+// 畑の作物メッシュを生成
+function buildCropStageGroup(cropId, stage) {
+  const g = new THREE.Group();
+  const offsets = [
+    [-0.42, -0.46], [0, -0.46], [0.42, -0.46],
+    [-0.42, 0], [0, 0], [0.42, 0],
+    [-0.42, 0.46], [0, 0.46], [0.42, 0.46]
+  ];
+
+  for (const [ox, oz] of offsets) {
+    const plant = new THREE.Group();
+    plant.position.set(ox, 0, oz);
+
+    if (stage === 0) {
+      // 小さな双葉
+      const leaf1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.06), materials.sproutGreen);
+      leaf1.position.set(-0.04, 0.1, 0);
+      leaf1.rotation.z = 0.4;
+      const leaf2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.06), materials.sproutGreen);
+      leaf2.position.set(0.04, 0.1, 0);
+      leaf2.rotation.z = -0.4;
+      plant.add(leaf1, leaf2);
+    } else if (cropId === 'wheat') {
+      const h = stage === 1 ? 0.35 : (stage === 2 ? 0.62 : 0.85);
+      const mat = stage >= 3 ? materials.wheatGold : (stage === 2 ? materials.leavesYellow : materials.sproutGreen);
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, h, 5), mat);
+      stalk.position.y = h / 2;
+      stalk.castShadow = true;
+      plant.add(stalk);
+      if (stage >= 2) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, stage >= 3 ? 0.26 : 0.16, 5), mat);
+        ear.position.y = h + 0.08;
+        ear.rotation.z = 0.12;
+        plant.add(ear);
+      }
+    } else if (cropId === 'carrot') {
+      const leafH = stage === 1 ? 0.22 : (stage === 2 ? 0.34 : 0.44);
+      for (let b = 0; b < 3; b++) {
+        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.06, leafH, 5), materials.leaves2);
+        frond.position.y = leafH / 2 + 0.04;
+        frond.rotation.z = (b - 1) * 0.28;
+        plant.add(frond);
+      }
+      if (stage >= 3) {
+        const rootTop = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 6), materials.carrotOrange);
+        rootTop.rotation.x = Math.PI;
+        rootTop.position.y = 0.04;
+        plant.add(rootTop);
+      }
+    } else if (cropId === 'tomato') {
+      const h = stage === 1 ? 0.3 : (stage === 2 ? 0.5 : 0.64);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14 + stage * 0.03, 0), materials.bushLeaves);
+      bush.position.y = h * 0.55;
+      bush.castShadow = true;
+      plant.add(bush);
+      if (stage >= 3) {
+        for (let t = 0; t < 2; t++) {
+          const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), materials.tomatoRed);
+          fruit.position.set(t === 0 ? 0.1 : -0.1, h * 0.55 + t * 0.06, 0.1);
+          plant.add(fruit);
+        }
+      }
+    } else if (cropId === 'potato') {
+      const size = stage === 1 ? 0.12 : (stage === 2 ? 0.18 : 0.22);
+      const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(size, 0), materials.leaves1);
+      mound.scale.set(1.2, 0.75, 1.2);
+      mound.position.y = size * 0.55;
+      mound.castShadow = true;
+      plant.add(mound);
+      if (stage >= 3) {
+        const blossom = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), materials.potatoFlower);
+        blossom.position.set(0, size * 1.15, 0);
+        plant.add(blossom);
+      }
+    }
+
+    g.add(plant);
+  }
+  return g;
+}
+
+// 畑メッシュの状態同期（水分＋成長段階）
+export function updateFarmlandModel(mesh, building) {
+  if (!mesh || !mesh.userData) return;
+
+  if (mesh.userData.soilMeshes) {
+    const targetMat = building.watered ? materials.soilWet : materials.soilDry;
+    for (const sm of mesh.userData.soilMeshes) {
+      if (sm.material !== targetMat) sm.material = targetMat;
+    }
+  }
+
+  const cropContainer = mesh.userData.cropContainer;
+  if (!cropContainer) return;
+
+  const key = building.cropId ? `${building.cropId}_${building.stage}` : 'empty';
+  if (mesh.userData.lastCropKey !== key) {
+    mesh.userData.lastCropKey = key;
+    while (cropContainer.children.length > 0) {
+      cropContainer.remove(cropContainer.children[0]);
+    }
+    if (building.cropId) {
+      cropContainer.add(buildCropStageGroup(building.cropId, building.stage));
+    }
+  }
+}
+
+// 野生作物 3D モデル（ワールド自生）
+export function createWildCropModel(type, seed = 0) {
+  const group = new THREE.Group();
+  const cropId = type.replace('wild_', '');
+  const stageGroup = buildCropStageGroup(cropId, 3);
+  stageGroup.scale.set(1.15, 1.15, 1.15);
+  stageGroup.rotation.y = seed * Math.PI * 2;
+  group.add(stageGroup);
   return group;
 }
 
@@ -1131,6 +1325,21 @@ export function createDroppedItemModel(itemId) {
   } else if (itemId === 'seaweed') {
     geom = new THREE.BoxGeometry(0.3, 0.08, 0.35);
     mat = materials.leafDark;
+  } else if (itemId === 'wheat') {
+    geom = new THREE.CylinderGeometry(0.12, 0.16, 0.55, 6);
+    mat = materials.wheatGold;
+  } else if (itemId === 'carrot') {
+    geom = new THREE.ConeGeometry(0.14, 0.45, 6);
+    mat = materials.carrotOrange;
+  } else if (itemId === 'tomato') {
+    geom = new THREE.SphereGeometry(0.22, 8, 8);
+    mat = materials.tomatoRed;
+  } else if (itemId === 'potato') {
+    geom = new THREE.DodecahedronGeometry(0.22, 0);
+    mat = materials.woodLight;
+  } else if (itemId.endsWith('_seed')) {
+    geom = new THREE.SphereGeometry(0.14, 6, 6);
+    mat = materials.sproutGreen;
   } else {
     geom = new THREE.BoxGeometry(0.32, 0.32, 0.32);
     mat = materials.woodPlank;

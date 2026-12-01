@@ -441,8 +441,26 @@ export class Player {
             sound.pickup();
             entities.droppedItems.push(new DroppedItem('berry', 2 + Math.floor(Math.random() * 2), res.x, res.y));
             entities.droppedItems.push(new DroppedItem('fiber', 1, res.x, res.y));
+            if (Math.random() < 0.4) {
+              const seedPool = ['wheat_seed', 'carrot_seed', 'tomato_seed', 'potato_seed'];
+              const randomSeed = seedPool[Math.floor(Math.random() * seedPool.length)];
+              entities.droppedItems.push(new DroppedItem(randomSeed, 1, res.x, res.y));
+            }
             popups.push(new PopupText('+ベリー', res.x, res.y, '#66bb6a'));
           }
+          return;
+        } else if (res.type && res.type.startsWith('wild_')) {
+          const cropId = res.type.replace('wild_', '');
+          const seedId = `${cropId}_seed`;
+          const cropDef = ITEMS[cropId];
+          sound.pickup();
+          entities.droppedItems.push(new DroppedItem(cropId, 1 + Math.floor(Math.random() * 2), res.x, res.y));
+          entities.droppedItems.push(new DroppedItem(seedId, 1 + Math.floor(Math.random() * 2), res.x, res.y));
+          for (let p = 0; p < 6; p++) {
+            particles.push(new Particle(res.x, res.y, (Math.random() - 0.5) * 70, -25 - Math.random() * 30, '#84cc16', 0.5, 3));
+          }
+          popups.push(new PopupText(`+${cropDef ? cropDef.name : cropId}`, res.x, res.y, '#a3e635'));
+          world.resources.splice(i, 1);
           return;
         }
 

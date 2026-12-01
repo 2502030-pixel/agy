@@ -241,6 +241,21 @@ export class World {
               shake: 0,
               swayOffset: Math.random() * Math.PI * 2
             });
+          } else if (Math.random() < 0.055) {
+            const cropTypes = ['wild_wheat', 'wild_carrot', 'wild_tomato', 'wild_potato'];
+            const wildType = cropTypes[Math.floor(Math.random() * cropTypes.length)];
+            this.resources.push({
+              id: idCounter++,
+              type: wildType,
+              x: wx,
+              y: wy,
+              radius: 16,
+              maxHp: 8,
+              hp: 8,
+              shake: 0,
+              swayOffset: Math.random() * Math.PI * 2,
+              seed: Math.random()
+            });
           }
         } else if (tile === BIOMES.MOUNTAIN) {
           if (Math.random() < 0.32) {

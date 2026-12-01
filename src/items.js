@@ -246,6 +246,233 @@ export const ITEMS = {
     buffLabel: '💚 体力自然回復',
     maxStack: 5
   },
+  // 農作物・種
+  wheat_seed: {
+    id: 'wheat_seed',
+    name: '小麦の種',
+    icon: '🌱',
+    subIcon: '🌾',
+    category: 'survival',
+    description: '耕した畑（クワで作成）に植えると小麦が育つ種。',
+    type: 'seed',
+    cropType: 'wheat',
+    maxStack: 99
+  },
+  carrot_seed: {
+    id: 'carrot_seed',
+    name: 'ニンジンの種',
+    icon: '🌱',
+    subIcon: '🥕',
+    category: 'survival',
+    description: '耕した畑に植えるとニンジンが育つ種。',
+    type: 'seed',
+    cropType: 'carrot',
+    maxStack: 99
+  },
+  tomato_seed: {
+    id: 'tomato_seed',
+    name: 'トマトの種',
+    icon: '🌱',
+    subIcon: '🍅',
+    category: 'survival',
+    description: '耕した畑に植えるとトマトが育つ種。',
+    type: 'seed',
+    cropType: 'tomato',
+    maxStack: 99
+  },
+  potato_seed: {
+    id: 'potato_seed',
+    name: '種イモ',
+    icon: '🌱',
+    subIcon: '🥔',
+    category: 'survival',
+    description: '耕した畑に植えるとジャガイモが育つ種イモ。',
+    type: 'seed',
+    cropType: 'potato',
+    maxStack: 99
+  },
+  wheat: {
+    id: 'wheat',
+    name: '小麦',
+    icon: '🌾',
+    category: 'materials',
+    description: '黄金色に実った小麦。焚き火でパンやピザに調理できる。',
+    maxStack: 99
+  },
+  carrot: {
+    id: 'carrot',
+    name: 'ニンジン',
+    icon: '🥕',
+    category: 'cooking',
+    description: '甘くてシャキシャキの新鮮なニンジン。そのままでも食べられる。',
+    type: 'food',
+    hungerRestore: 18,
+    thirstRestore: 4,
+    healthRestore: 4,
+    maxStack: 50
+  },
+  tomato: {
+    id: 'tomato',
+    name: 'トマト',
+    icon: '🍅',
+    category: 'cooking',
+    description: 'みずみずしい真っ赤なトマト。水分補給にも料理にも大活躍。',
+    type: 'food',
+    hungerRestore: 14,
+    thirstRestore: 14,
+    healthRestore: 4,
+    maxStack: 50
+  },
+  potato: {
+    id: 'potato',
+    name: 'ジャガイモ',
+    icon: '🥔',
+    category: 'cooking',
+    description: 'ほくほくしたジャガイモ。焼いたりシチューにすると絶品。',
+    type: 'food',
+    hungerRestore: 16,
+    thirstRestore: 0,
+    healthRestore: 2,
+    maxStack: 50
+  },
+  // 野菜・小麦の新料理
+  bread: {
+    id: 'bread',
+    name: '焼き立てパン',
+    icon: '🍞',
+    category: 'cooking',
+    description: '小麦を香ばしく焼き上げたふっくらパン。携帯食として優秀。',
+    type: 'food',
+    hungerRestore: 50,
+    thirstRestore: 0,
+    healthRestore: 15,
+    maxStack: 30
+  },
+  baked_potato: {
+    id: 'baked_potato',
+    name: 'ホクホク焼きポテト',
+    icon: '🍠',
+    category: 'cooking',
+    description: '焚き火でじっくり焼いた甘いポテト。体力と空腹をしっかり回復。',
+    type: 'food',
+    hungerRestore: 48,
+    thirstRestore: 0,
+    healthRestore: 20,
+    maxStack: 30
+  },
+  fresh_salad: {
+    id: 'fresh_salad',
+    name: 'フレッシュサラダ',
+    icon: '🥗',
+    category: 'cooking',
+    description: '採れたて野菜とベリーの彩りサラダ。手元ですぐに作れ、喉の渇きも潤う。',
+    type: 'food',
+    hungerRestore: 42,
+    thirstRestore: 35,
+    healthRestore: 24,
+    maxStack: 20
+  },
+  grilled_veggies: {
+    id: 'grilled_veggies',
+    name: '彩りグリル野菜',
+    icon: '🍢',
+    category: 'cooking',
+    description: 'ニンジン・トマト・ジャガイモを串焼きにした栄養満点メニュー。',
+    type: 'food',
+    hungerRestore: 62,
+    thirstRestore: 20,
+    healthRestore: 30,
+    maxStack: 20
+  },
+  tomato_soup: {
+    id: 'tomato_soup',
+    name: '濃厚トマトスープ',
+    icon: '🍜',
+    category: 'cooking',
+    description: '完熟トマトの旨味が溶け込んだ温かいスープ。水分を大きく回復！',
+    type: 'food',
+    hungerRestore: 46,
+    thirstRestore: 52,
+    healthRestore: 30,
+    maxStack: 20
+  },
+  carrot_soup: {
+    id: 'carrot_soup',
+    name: 'キャロットポタージュ',
+    icon: '🍵',
+    category: 'cooking',
+    description: '甘みたっぷりのポタージュ。飲むと体が軽くなりスタミナ消費を抑える！',
+    type: 'food',
+    hungerRestore: 56,
+    thirstRestore: 42,
+    healthRestore: 35,
+    buffType: 'staminaSave',
+    buffDuration: 60,
+    buffLabel: '⚡ スタミナ節約',
+    maxStack: 20
+  },
+  fish_and_chips: {
+    id: 'fish_and_chips',
+    name: 'フィッシュ＆チップス',
+    icon: '🍟',
+    category: 'cooking',
+    description: '釣りたての魚とポテトの黄金コンビ！スタミナ節約バフ付き。',
+    type: 'food',
+    hungerRestore: 75,
+    thirstRestore: 0,
+    healthRestore: 35,
+    staminaRestore: 100,
+    buffType: 'staminaSave',
+    buffDuration: 60,
+    buffLabel: '⚡ スタミナ節約',
+    maxStack: 15
+  },
+  salmon_sandwich: {
+    id: 'salmon_sandwich',
+    name: 'サーモンサンド',
+    icon: '🥪',
+    category: 'cooking',
+    description: '焼きたてパンにサーモンとトマトを挟んだ贅沢サンド。体力が自然回復！',
+    type: 'food',
+    hungerRestore: 85,
+    thirstRestore: 22,
+    healthRestore: 55,
+    buffType: 'regen',
+    buffDuration: 50,
+    buffLabel: '💚 体力自然回復',
+    maxStack: 10
+  },
+  farmer_stew: {
+    id: 'farmer_stew',
+    name: '農園の恵みシチュー',
+    icon: '🥘',
+    category: 'cooking',
+    description: '野菜とお肉をじっくり煮込んだ特製シチュー。一定時間攻撃力が大幅アップ！',
+    type: 'food',
+    hungerRestore: 95,
+    thirstRestore: 35,
+    healthRestore: 65,
+    buffType: 'attackBoost',
+    buffDuration: 70,
+    buffLabel: '⚔️ 攻撃力UP',
+    maxStack: 10
+  },
+  island_pizza: {
+    id: 'island_pizza',
+    name: '黄金のアイランドピザ',
+    icon: '🍕',
+    category: 'cooking',
+    description: '小麦生地に完熟トマトとエビをのせたご馳走！全バイタル回復＆リジェネ！',
+    type: 'food',
+    hungerRestore: 100,
+    thirstRestore: 25,
+    healthRestore: 75,
+    staminaRestore: 100,
+    buffType: 'regen',
+    buffDuration: 75,
+    buffLabel: '💚 体力自然回復',
+    maxStack: 8
+  },
   bandage: {
     id: 'bandage',
     name: '包帯',
@@ -348,6 +575,41 @@ export const ITEMS = {
     toolType: 'fishing_rod',
     damage: 4,
     maxDurability: 40,
+    maxStack: 1
+  },
+  wooden_hoe: {
+    id: 'wooden_hoe',
+    name: '木のクワ',
+    icon: '⚒️',
+    category: 'tools',
+    description: '地面をクリックして耕し、種を植えられる「畑」を作る農具。',
+    type: 'tool',
+    toolType: 'hoe',
+    damage: 6,
+    maxDurability: 60,
+    maxStack: 1
+  },
+  stone_hoe: {
+    id: 'stone_hoe',
+    name: '石のクワ',
+    icon: '⚒️',
+    category: 'tools',
+    description: '丈夫な石製のクワ。たくさんの畑を効率よく耕せる。',
+    type: 'tool',
+    toolType: 'hoe',
+    damage: 10,
+    maxDurability: 130,
+    maxStack: 1
+  },
+  watering_can: {
+    id: 'watering_can',
+    name: 'じょうろ',
+    icon: '🚿',
+    category: 'tools',
+    description: '畑に水やりをして作物の成長速度を2.5倍にする。水辺でいつでも使用可能。',
+    type: 'tool',
+    toolType: 'watering_can',
+    damage: 2,
     maxStack: 1
   },
   torch: {
@@ -592,6 +854,71 @@ export const RECIPES = [
     ]
   },
   {
+    id: 'craft_wooden_hoe',
+    result: 'wooden_hoe',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wood', count: 2 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_stone_hoe',
+    result: 'stone_hoe',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: true,
+    ingredients: [
+      { id: 'stone', count: 3 },
+      { id: 'stick', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_watering_can',
+    result: 'watering_can',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wood', count: 3 },
+      { id: 'fiber', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_wheat_seed',
+    result: 'wheat_seed',
+    count: 2,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [{ id: 'wheat', count: 1 }]
+  },
+  {
+    id: 'craft_carrot_seed',
+    result: 'carrot_seed',
+    count: 2,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [{ id: 'carrot', count: 1 }]
+  },
+  {
+    id: 'craft_tomato_seed',
+    result: 'tomato_seed',
+    count: 2,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [{ id: 'tomato', count: 1 }]
+  },
+  {
+    id: 'craft_potato_seed',
+    result: 'potato_seed',
+    count: 2,
+    category: 'survival',
+    requiresWorkbench: false,
+    ingredients: [{ id: 'potato', count: 1 }]
+  },
+  {
     id: 'craft_cooked_meat',
     result: 'cooked_meat',
     count: 1,
@@ -702,6 +1029,138 @@ export const RECIPES = [
       { id: 'cooked_meat', count: 1 },
       { id: 'grilled_salmon', count: 1 },
       { id: 'berry', count: 2 }
+    ]
+  },
+  {
+    id: 'craft_bread',
+    result: 'bread',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wheat', count: 3 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_baked_potato',
+    result: 'baked_potato',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'potato', count: 2 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_fresh_salad',
+    result: 'fresh_salad',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: false,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'tomato', count: 2 },
+      { id: 'carrot', count: 1 },
+      { id: 'berry', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_grilled_veggies',
+    result: 'grilled_veggies',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'carrot', count: 1 },
+      { id: 'tomato', count: 1 },
+      { id: 'potato', count: 1 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_tomato_soup',
+    result: 'tomato_soup',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'tomato', count: 2 },
+      { id: 'carrot', count: 1 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_carrot_soup',
+    result: 'carrot_soup',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'carrot', count: 2 },
+      { id: 'potato', count: 1 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_fish_and_chips',
+    result: 'fish_and_chips',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'raw_fish', count: 1 },
+      { id: 'potato', count: 2 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_salmon_sandwich',
+    result: 'salmon_sandwich',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'bread', count: 1 },
+      { id: 'grilled_salmon', count: 1 },
+      { id: 'tomato', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_farmer_stew',
+    result: 'farmer_stew',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'carrot', count: 1 },
+      { id: 'potato', count: 1 },
+      { id: 'tomato', count: 1 },
+      { id: 'raw_meat', count: 1 },
+      { id: 'wood', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_island_pizza',
+    result: 'island_pizza',
+    count: 1,
+    category: 'cooking',
+    requiresCampfire: true,
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wheat', count: 2 },
+      { id: 'tomato', count: 2 },
+      { id: 'shrimp', count: 1 },
+      { id: 'wood', count: 1 }
     ]
   }
 ];
