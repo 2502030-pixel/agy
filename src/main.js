@@ -498,6 +498,24 @@ class Game {
 
     if (def.toolType === 'fishing_rod') {
       this.handleFishingAction();
+    } else if (def.toolType === 'water_canteen') {
+      if (this.isNearWater()) {
+        held.durability = def.maxDurability;
+        sound.drink();
+        this.showToast('💧 水筒を満たしました');
+      } else if ((held.durability || 0) > 0) {
+        if (this.player.thirst >= this.player.maxThirst) {
+          this.showToast('喉は渇いていません');
+        } else {
+          held.durability -= 1;
+          this.player.thirst = Math.min(this.player.maxThirst, this.player.thirst + 25);
+          sound.drink();
+          this.showToast('💧 水筒から水を飲んだ');
+        }
+      } else {
+        this.showToast('水筒が空です。水辺で満たしてください');
+      }
+      this.renderHotbarUI();
     } else if (def.toolType === 'watering_can') {
       const actionX = this.input.mouseWorldX;
       const actionY = this.input.mouseWorldY;
@@ -1136,7 +1154,7 @@ class Game {
       }
     });
 
-    this.player.addItem(resultId, resultCount);
+    this.player.addItem(resultId, resultCount, resultId === 'water_canteen' ? 0 : null);
     if (recipeData.reqCampfire) {
       this.cookingStats.cookedCount++;
       sound.cookDone();
@@ -1849,6 +1867,18 @@ class Game {
     this.input.moveDy = move.z;
   }
 
+  isNearWater() {
+    const tx = Math.floor(this.player.x / 52);
+    const ty = Math.floor(this.player.y / 52);
+    if (this.world.isWater(tx, ty)) return true;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (this.world.isWater(tx + dx, ty + dy)) return true;
+      }
+    }
+    return false;
+  }
+
   // スマホ・タッチ用アクション実行
   triggerAction(type) {
     sound.init();
@@ -1904,27 +1934,21 @@ class Game {
 
       if (!interacted) {
         // 水分補給を試みる
-        const tx = Math.floor(this.player.x / 52);
-        const ty = Math.floor(this.player.y / 52);
-        let nearWater = this.world.isWater(tx, ty);
-        if (!nearWater) {
-          for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
-              if (this.world.isWater(tx + dx, ty + dy)) {
-                nearWater = true;
-                break;
-              }
-            }
-          }
-        }
-
-        if (nearWater) {
-          if (this.player.thirst < this.player.maxThirst) {
-            this.player.thirst = Math.min(this.player.maxThirst, this.player.thirst + 25);
+        if (this.isNearWater()) {
+          const held = this.player.getHeldItem();
+          const heldDef = held ? ITEMS[held.id] : null;
+          if (heldDef && heldDef.toolType === 'water_canteen') {
+            held.durability = heldDef.maxDurability;
             sound.drink();
-            this.showToast('💧 水を飲んで喉を潤しました');
+            this.showToast('💧 水筒を満たしました');
           } else {
-            this.showToast('喉は渇いていません');
+            if (this.player.thirst < this.player.maxThirst) {
+              this.player.thirst = Math.min(this.player.maxThirst, this.player.thirst + 25);
+              sound.drink();
+              this.showToast('💧 水を飲んで喉を潤しました');
+            } else {
+              this.showToast('喉は渇いていません');
+            }
           }
         } else {
           this.showToast('周囲に水場や操作可能な設備がありません');

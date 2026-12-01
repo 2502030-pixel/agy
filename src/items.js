@@ -612,6 +612,18 @@ export const ITEMS = {
     damage: 2,
     maxStack: 1
   },
+  water_canteen: {
+    id: 'water_canteen',
+    name: '水筒',
+    icon: '🧴',
+    category: 'tools',
+    description: '水辺で満たせる携帯用の飲料容器。どこでも右クリックで飲める。',
+    type: 'tool',
+    toolType: 'water_canteen',
+    damage: 2,
+    maxDurability: 5,
+    maxStack: 1
+  },
   torch: {
     id: 'torch',
     name: '松明',
@@ -884,6 +896,17 @@ export const RECIPES = [
     ingredients: [
       { id: 'wood', count: 3 },
       { id: 'fiber', count: 1 }
+    ]
+  },
+  {
+    id: 'craft_water_canteen',
+    result: 'water_canteen',
+    count: 1,
+    category: 'tools',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wood', count: 2 },
+      { id: 'fiber', count: 3 }
     ]
   },
   {

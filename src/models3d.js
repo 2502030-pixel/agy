@@ -445,6 +445,15 @@ export function createHeldToolMesh(itemId) {
     blade.rotation.z = -0.35;
     blade.castShadow = true;
     group.add(blade);
+  } else if (itemId === 'water_canteen') {
+    // 携帯用水筒
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.34, 8), materials.wateringCanBlue);
+    body.position.y = 0.18;
+    body.castShadow = true;
+    group.add(body);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.08, 8), materials.woodDark);
+    neck.position.y = 0.38;
+    group.add(neck);
   } else if (itemId === 'watering_can') {
     // じょうろ
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 10), materials.wateringCanBlue);
@@ -1337,6 +1346,9 @@ export function createDroppedItemModel(itemId) {
   } else if (itemId === 'potato') {
     geom = new THREE.DodecahedronGeometry(0.22, 0);
     mat = materials.woodLight;
+  } else if (itemId === 'water_canteen') {
+    geom = new THREE.CylinderGeometry(0.16, 0.18, 0.45, 8);
+    mat = materials.wateringCanBlue;
   } else if (itemId.endsWith('_seed')) {
     geom = new THREE.SphereGeometry(0.14, 6, 6);
     mat = materials.sproutGreen;

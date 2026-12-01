@@ -338,7 +338,13 @@ export class Player {
 
     const tileUnder = world.getTile(Math.floor(this.x / 52), Math.floor(this.y / 52));
     if (tileUnder === 1 && input.justPressedWater) {
-      this.thirst = Math.min(this.maxThirst, this.thirst + 40);
+      const held = this.getHeldItem();
+      const heldDef = held ? ITEMS[held.id] : null;
+      if (heldDef && heldDef.toolType === 'water_canteen') {
+        held.durability = heldDef.maxDurability;
+      } else {
+        this.thirst = Math.min(this.maxThirst, this.thirst + 40);
+      }
       sound.drink();
       input.justPressedWater = false;
     } else {
