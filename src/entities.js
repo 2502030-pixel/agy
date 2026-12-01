@@ -450,11 +450,12 @@ export class Animal {
     }
 
     if (!blocked && world.resources) {
-      for (let i = 0; i < world.resources.length; i++) {
-        const res = world.resources[i];
+      const nearbyRes = world.getNearbyResources ? world.getNearbyResources(nextX, nextY, 55) : world.resources;
+      for (let i = 0; i < nearbyRes.length; i++) {
+        const res = nearbyRes[i];
         if (res.hp <= 0) continue;
-        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock') {
-          const resRadius = res.type === 'tree' ? 16 : 18;
+        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
+          const resRadius = res.type === 'tree' ? 16 : (res.type === 'cactus' ? 17 : 18);
           if (Math.hypot(nextX - res.x, nextY - res.y) < this.radius + resRadius) {
             blocked = true;
             break;
@@ -716,11 +717,12 @@ export class Enemy {
     }
 
     if (!blocked && world.resources) {
-      for (let i = 0; i < world.resources.length; i++) {
-        const res = world.resources[i];
+      const nearbyRes = world.getNearbyResources ? world.getNearbyResources(nextX, nextY, 55) : world.resources;
+      for (let i = 0; i < nearbyRes.length; i++) {
+        const res = nearbyRes[i];
         if (res.hp <= 0) continue;
-        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock') {
-          const resRadius = res.type === 'tree' ? 16 : 18;
+        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
+          const resRadius = res.type === 'tree' ? 16 : (res.type === 'cactus' ? 17 : 18);
           if (Math.hypot(nextX - res.x, nextY - res.y) < this.radius + resRadius) {
             blocked = true;
             break;

@@ -1,5 +1,5 @@
 // 二人称（Second-Person）3D サバイバルクラフト メインゲームエンジン
-import { World, TILE_SIZE } from './world.js';
+import { World, TILE_SIZE, BIOMES } from './world.js';
 import { Player } from './player.js';
 import { Building, Animal, Enemy, DroppedItem, Particle, PopupText } from './entities.js';
 import { ITEMS, RECIPES } from './items.js';
@@ -94,6 +94,8 @@ class Game {
     this.sunMoonIcon = document.getElementById('sun-moon-icon');
     this.timePhaseBadge = document.getElementById('time-phase-badge');
     this.timeDisplay = document.getElementById('time-display');
+    this.biomeIcon = document.getElementById('biome-icon');
+    this.biomeName = document.getElementById('biome-name');
     this.currentTimePhaseId = null;
     this.lastAnnouncedKey = null;
     this.lastAnnouncedPhase = null;
@@ -148,23 +150,28 @@ class Game {
   findSafeSpawnPoint() {
     let spawnX = (this.world.width * TILE_SIZE) / 2;
     let spawnY = (this.world.height * TILE_SIZE) / 2;
-    for (let r = 0; r < 35; r++) {
-      let found = false;
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          const tx = Math.floor(this.world.width / 2) + dx;
-          const ty = Math.floor(this.world.height / 2) + dy;
-          const tile = this.world.getTile(tx, ty);
-          if (tile === 2 || tile === 3 || tile === 4) {
-            spawnX = tx * TILE_SIZE + TILE_SIZE / 2;
-            spawnY = ty * TILE_SIZE + TILE_SIZE / 2;
-            found = true;
-            break;
+    const cx = Math.floor(this.world.width / 2);
+    const cy = Math.floor(this.world.height / 2);
+
+    for (const allowed of [[BIOMES.GRASS, BIOMES.FOREST], [BIOMES.GRASS, BIOMES.FOREST, BIOMES.SAND]]) {
+      for (let r = 0; r < 45; r++) {
+        let found = false;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const tx = cx + dx;
+            const ty = cy + dy;
+            const tile = this.world.getTile(tx, ty);
+            if (allowed.includes(tile)) {
+              spawnX = tx * TILE_SIZE + TILE_SIZE / 2;
+              spawnY = ty * TILE_SIZE + TILE_SIZE / 2;
+              found = true;
+              break;
+            }
           }
+          if (found) break;
         }
-        if (found) break;
+        if (found) return { x: spawnX, y: spawnY };
       }
-      if (found) break;
     }
     return { x: spawnX, y: spawnY };
   }
@@ -181,7 +188,7 @@ class Game {
     this.player = new Player(spawn.x, spawn.y);
 
     // 野生動物のスポーン
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 34; i++) {
       this.spawnAnimal();
     }
 
@@ -279,19 +286,24 @@ class Game {
         this.renderer3d.spiritPitch = Math.max(0.12, Math.min(1.25, this.renderer3d.spiritPitch + dy * 0.005));
         this.lastMouseX = e.clientX;
         this.lastMouseY = e.clientY;
+        return;
       }
 
-      // 3D レイキャスター更新
-      this.renderer3d.updateRaycast(e.clientX, e.clientY);
+      // 3D レイキャスター更新（高頻度mousemove負荷を抑えるため約30Hzに間引き）
+      const now = performance.now();
+      if (!this._lastRaycastTime || now - this._lastRaycastTime >= 32) {
+        this._lastRaycastTime = now;
+        this.renderer3d.updateRaycast(e.clientX, e.clientY);
 
-      if (this.renderer3d.hasGroundIntersection) {
-        // 3D地上座標から2Dゲーム座標へ変換
-        this.input.mouseWorldX = this.renderer3d.groundIntersection.x / WORLD_SCALE;
-        this.input.mouseWorldY = this.renderer3d.groundIntersection.z / WORLD_SCALE;
-        this.input.mouseWorldAngle = Math.atan2(
-          this.input.mouseWorldY - this.player.y,
-          this.input.mouseWorldX - this.player.x
-        );
+        if (this.renderer3d.hasGroundIntersection) {
+          // 3D地上座標から2Dゲーム座標へ変換
+          this.input.mouseWorldX = this.renderer3d.groundIntersection.x / WORLD_SCALE;
+          this.input.mouseWorldY = this.renderer3d.groundIntersection.z / WORLD_SCALE;
+          this.input.mouseWorldAngle = Math.atan2(
+            this.input.mouseWorldY - this.player.y,
+            this.input.mouseWorldX - this.player.x
+          );
+        }
       }
     });
 
@@ -388,11 +400,12 @@ class Game {
     }
 
     if (this.world.resources) {
-      for (let i = 0; i < this.world.resources.length; i++) {
-        const res = this.world.resources[i];
+      const nearbyRes = this.world.getNearbyResources ? this.world.getNearbyResources(placeX, placeY, 60) : this.world.resources;
+      for (let i = 0; i < nearbyRes.length; i++) {
+        const res = nearbyRes[i];
         if (res.hp <= 0) continue;
-        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock') {
-          const resRadius = res.type === 'tree' ? 16 : 18;
+        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
+          const resRadius = res.type === 'tree' ? 16 : (res.type === 'cactus' ? 17 : 18);
           if (Math.hypot(placeX - res.x, placeY - res.y) < resRadius + 16) {
             return false;
           }
@@ -745,15 +758,26 @@ class Game {
   }
 
   spawnAnimal() {
-    const tx = Math.floor(Math.random() * this.world.width);
-    const ty = Math.floor(Math.random() * this.world.height);
-    const tile = this.world.getTile(tx, ty);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const tx = Math.floor(Math.random() * this.world.width);
+      const ty = Math.floor(Math.random() * this.world.height);
+      const tile = this.world.getTile(tx, ty);
 
-    if (tile === 3 || tile === 4) {
-      const x = tx * TILE_SIZE + 24;
-      const y = ty * TILE_SIZE + 24;
-      const type = Math.random() < 0.6 ? 'rabbit' : 'deer';
-      this.entities.animals.push(new Animal(type, x, y));
+      if (
+        tile === BIOMES.GRASS ||
+        tile === BIOMES.FOREST ||
+        tile === BIOMES.SAVANNA ||
+        tile === BIOMES.AUTUMN_FOREST ||
+        tile === BIOMES.SWAMP ||
+        tile === BIOMES.SNOW ||
+        tile === BIOMES.SAND
+      ) {
+        const x = tx * TILE_SIZE + 24;
+        const y = ty * TILE_SIZE + 24;
+        const type = Math.random() < 0.6 ? 'rabbit' : 'deer';
+        this.entities.animals.push(new Animal(type, x, y));
+        return;
+      }
     }
   }
 
@@ -2387,7 +2411,7 @@ class Game {
     this.entities.particles = [];
     this.entities.popups = [];
 
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 34; i++) {
       this.spawnAnimal();
     }
 
@@ -2652,7 +2676,7 @@ class Game {
     }
 
     this.animalSpawnTimer += dt;
-    if (!this.world.isNight() && this.entities.animals.length < 18 && this.animalSpawnTimer > 8.0) {
+    if (!this.world.isNight() && this.entities.animals.length < 38 && this.animalSpawnTimer > 7.0) {
       this.spawnAnimal();
       this.animalSpawnTimer = 0;
     }
@@ -2733,6 +2757,12 @@ class Game {
     const q = this.quests[this.currentQuestIdx];
     this.questText.textContent = q ? q.text : '全目標クリア！自由な開拓を楽しもう！';
 
+    if (this.biomeIcon && this.biomeName && this.world.getBiomeAtWorld) {
+      const biomeInfo = this.world.getBiomeAtWorld(this.player.x, this.player.y);
+      this.biomeIcon.textContent = biomeInfo.icon;
+      this.biomeName.textContent = biomeInfo.name;
+    }
+
     // ミニマップ描画
     this.world.renderMinimap(this.minimapCanvas, this.player.x, this.player.y);
   }
@@ -2776,11 +2806,11 @@ class Game {
     // プレイヤー3Dモデルのアニメーション
     this.renderer3d.updatePlayer(this.player, this.world, dt);
 
-    // 自然リソース（木・岩・茂み）の同期
-    this.renderer3d.syncResources(this.world.resources, this.world, dt);
+    // 自然リソース（木・岩・茂み）の同期（プレイヤー周囲のみ距離ストリーミング）
+    this.renderer3d.syncResources(this.world.resources, this.world, dt, this.player);
 
     // 建築物（焚き火・松明・壁・ドア・チェスト）の同期
-    this.renderer3d.syncBuildings(this.entities.buildings, this.world, dt);
+    this.renderer3d.syncBuildings(this.entities.buildings, this.world, dt, this.player);
 
     // 野生動物の同期
     this.renderer3d.syncAnimals(this.entities.animals, this.world, dt);

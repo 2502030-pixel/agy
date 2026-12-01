@@ -180,15 +180,31 @@ export const materials = {
   // 自然環境用マテリアル
   trunk: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x5c422f, roughness: 0.92, flatShading: true }),
   trunkDark: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x3e2c1e, roughness: 0.94, flatShading: true }),
+  trunkPalm: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x8b6b43, roughness: 0.88, flatShading: true }),
+  trunkDead: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x2b2524, roughness: 0.96, flatShading: true }),
   leaves1: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x2e7d32, roughness: 0.65, flatShading: true }),
   leaves2: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x43a047, roughness: 0.62, flatShading: true }),
   leaves3: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x1b5e20, roughness: 0.68, flatShading: true }),
   leavesYellow: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x7cb342, roughness: 0.62, flatShading: true }),
+  leavesAutumn1: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0xd9381e, roughness: 0.64, flatShading: true }),
+  leavesAutumn2: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0xf59e0b, roughness: 0.6, flatShading: true }),
+  leavesAutumn3: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0xea580c, roughness: 0.64, flatShading: true }),
+  leavesSnow: new THREE.MeshStandardMaterial({ color: 0xeef6fc, roughness: 0.55, flatShading: true }),
+  leavesSnowPine: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x1e4d3b, roughness: 0.72, flatShading: true }),
+  leavesAcacia: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x65a30d, roughness: 0.68, flatShading: true }),
+  leavesSwamp: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x3f6212, roughness: 0.76, flatShading: true }),
+  leavesPalm: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x4d9e2a, roughness: 0.58, flatShading: true }),
+  cactusGreen: new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.78, flatShading: true }),
+  cactusFlower: new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.45 }),
 
   rock: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x6b7c8e, roughness: 0.86, metalness: 0.05, flatShading: true }),
   rockDark: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x475569, roughness: 0.9, metalness: 0.06, flatShading: true }),
+  rockSandstone: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0xc9965b, roughness: 0.92, metalness: 0.02, flatShading: true }),
+  rockIce: new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, roughness: 0.16, metalness: 0.08, clearcoat: 0.9, clearcoatRoughness: 0.1, envMapIntensity: 1.4, flatShading: true }),
+  rockVolcanic: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x2a242d, roughness: 0.9, metalness: 0.12, flatShading: true }),
   ironRock: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x38465a, metalness: 0.45, roughness: 0.55, envMapIntensity: 1.2, flatShading: true }),
   ironVein: new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.92, roughness: 0.16, emissive: 0x92400e, emissiveIntensity: 0.45, envMapIntensity: 1.5 }),
+  magmaVein: new THREE.MeshStandardMaterial({ color: 0xff6b00, metalness: 0.3, roughness: 0.3, emissive: 0xff3b00, emissiveIntensity: 2.2 }),
 
   bushLeaves: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x388e3c, roughness: 0.68, flatShading: true }),
   bushLeavesDark: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x2e7d32, roughness: 0.72, flatShading: true }),
@@ -644,95 +660,265 @@ export function createHeldToolMesh(itemId) {
   return group;
 }
 
-// 木の 3D モデル（バリエーション豊かで立体的なフォルム）
-export function createTreeModel(seed = 0) {
+// 木の 3D モデル（バイオーム別バリエーション対応）
+export function createTreeModel(seed = 0, variant = 'normal') {
   const group = new THREE.Group();
-  group.add(createContactShadow(1.65, 0.65));
+  group.add(createContactShadow(variant === 'acacia' ? 2.1 : 1.65, 0.65));
 
   const height = 3.6 + (seed % 0.3) * 3.2;
-  const isPine = (seed * 10) % 2 > 1.0; // 針葉樹 or 広葉樹のバリエーション
+  const canopyGroup = new THREE.Group();
+  group.add(canopyGroup);
+  group.userData.canopyGroup = canopyGroup;
 
-  // 幹（根元の広がりフレアと自然な傾き）
-  const trunkGeom = new THREE.CylinderGeometry(0.24, 0.48, height, 8);
-  const trunk = new THREE.Mesh(trunkGeom, materials.trunk);
+  if (variant === 'palm') {
+    // ヤシの木（湾曲した段々幹＋放射状の葉＋ココナッツ）
+    const segs = 5;
+    let curX = 0;
+    let curY = 0;
+    const leanDir = seed * Math.PI * 2;
+    const segH = (height * 1.15) / segs;
+    for (let s = 0; s < segs; s++) {
+      const rBot = 0.28 - s * 0.03;
+      const rTop = 0.24 - s * 0.03;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH + 0.08, 7), materials.trunkPalm);
+      const offset = (s + 0.5) * 0.16;
+      curX = Math.cos(leanDir) * offset * s * 0.45;
+      const curZ = Math.sin(leanDir) * offset * s * 0.45;
+      seg.position.set(curX, curY + segH * 0.5, curZ);
+      seg.rotation.z = -Math.cos(leanDir) * 0.09 * s;
+      seg.rotation.x = Math.sin(leanDir) * 0.09 * s;
+      seg.castShadow = true;
+      group.add(seg);
+      curY += segH;
+    }
+
+    const crownX = Math.cos(leanDir) * 0.16 * 4 * 0.45;
+    const crownZ = Math.sin(leanDir) * 0.16 * 4 * 0.45;
+    canopyGroup.position.set(crownX, curY, crownZ);
+
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2 + seed;
+      const frond = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 1.95), materials.leavesPalm);
+      frond.position.set(Math.sin(ang) * 0.85, 0.15, Math.cos(ang) * 0.85);
+      frond.rotation.y = ang;
+      frond.rotation.x = 0.35;
+      if (f % 2 === 0) frond.castShadow = true;
+      canopyGroup.add(frond);
+    }
+    for (let c = 0; c < 3; c++) {
+      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), materials.trunkDark);
+      const ang = (c / 3) * Math.PI * 2;
+      nut.position.set(Math.cos(ang) * 0.24, -0.15, Math.sin(ang) * 0.24);
+      canopyGroup.add(nut);
+    }
+    return group;
+  }
+
+  if (variant === 'dead') {
+    // 火山荒野の炭化した枯れ木
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.42, height * 0.9, 7), materials.trunkDead);
+    trunk.position.y = height * 0.45;
+    trunk.rotation.z = (seed - 0.5) * 0.15;
+    trunk.castShadow = true;
+    group.add(trunk);
+
+    for (let b = 0; b < 4; b++) {
+      const ang = (b / 4) * Math.PI * 2 + seed;
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 1.35, 5), materials.trunkDead);
+      branch.position.set(Math.cos(ang) * 0.45, height * (0.55 + (b % 2) * 0.15), Math.sin(ang) * 0.45);
+      branch.rotation.z = -Math.cos(ang) * 0.75;
+      branch.rotation.x = Math.sin(ang) * 0.75;
+      canopyGroup.add(branch);
+    }
+    return group;
+  }
+
+  // 共通の幹と根元
+  const trunkMat = variant === 'palm' ? materials.trunkPalm : materials.trunk;
+  const trunkGeom = new THREE.CylinderGeometry(0.24, 0.48, height, 7);
+  const trunk = new THREE.Mesh(trunkGeom, trunkMat);
   trunk.position.y = height / 2;
   trunk.castShadow = true;
   trunk.receiveShadow = true;
   group.add(trunk);
 
-  // 根っこの張り出し
   for (let r = 0; r < 4; r++) {
     const rootAngle = (r / 4) * Math.PI * 2 + seed;
     const rootGeom = new THREE.BoxGeometry(0.22, 0.25, 0.5);
     const rootMesh = new THREE.Mesh(rootGeom, materials.trunkDark);
     rootMesh.position.set(Math.cos(rootAngle) * 0.42, 0.12, Math.sin(rootAngle) * 0.42);
     rootMesh.rotation.y = -rootAngle;
-    rootMesh.castShadow = true;
     group.add(rootMesh);
   }
 
-  const canopyGroup = new THREE.Group();
-  group.add(canopyGroup);
-  group.userData.canopyGroup = canopyGroup;
+  if (variant === 'acacia') {
+    // サバンナの傘型アカシア
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6), materials.trunk);
+    branch.position.set(0.42, height * 0.88, 0.15);
+    branch.rotation.z = -0.55;
+    group.add(branch);
 
-  const leafMat = (seed > 0.6) ? materials.leaves1 : (seed > 0.3 ? materials.leaves2 : materials.leaves3);
+    const disc1 = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 1.55, 0.55, 8), materials.leavesAcacia);
+    disc1.position.set(0.2, height + 0.2, 0.05);
+    disc1.castShadow = true;
+    disc1.receiveShadow = true;
+    canopyGroup.add(disc1);
 
-  if (isPine) {
-    // 針葉樹（ピラミッド段型コーン）
+    const disc2 = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.0, 0.45, 7), materials.leavesYellow);
+    disc2.position.set(-0.6, height - 0.15, -0.3);
+    canopyGroup.add(disc2);
+  } else if (variant === 'snow') {
+    // 雪原の雪化粧した針葉樹
     const tiers = 4;
     for (let i = 0; i < tiers; i++) {
-      const radius = 1.9 - i * 0.38;
-      const coneHeight = 1.6;
-      const coneGeom = new THREE.ConeGeometry(radius, coneHeight, 7);
-      const cone = new THREE.Mesh(coneGeom, leafMat);
-      cone.position.y = height * 0.5 + i * 1.1;
+      const radius = 1.95 - i * 0.38;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, 1.55, 7), materials.leavesSnowPine);
+      cone.position.y = height * 0.5 + i * 1.08;
       cone.castShadow = true;
       cone.receiveShadow = true;
       canopyGroup.add(cone);
+
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.88, 0.72, 7), materials.leavesSnow);
+      snowCap.position.y = height * 0.5 + i * 1.08 + 0.48;
+      canopyGroup.add(snowCap);
     }
-  } else {
-    // 広葉樹（重なり合う多面体の葉冠クラスタ）
-    const tiers = 3;
-    for (let i = 0; i < tiers; i++) {
-      const radius = 1.7 - i * 0.32;
-      const leafGeom = new THREE.DodecahedronGeometry(radius, 1);
-      const leaves = new THREE.Mesh(leafGeom, leafMat);
-      leaves.position.set(
-        Math.sin(i * 2 + seed) * 0.25,
-        height * 0.65 + i * 1.05,
-        Math.cos(i * 2 + seed) * 0.25
-      );
-      leaves.scale.set(1.15, 0.85, 1.15);
+  } else if (variant === 'swamp') {
+    // 湿地帯の苔むした垂れ葉の木
+    for (let i = 0; i < 3; i++) {
+      const radius = 1.65 - i * 0.28;
+      const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(radius, 1), materials.leavesSwamp);
+      leaves.position.set(Math.sin(i * 2 + seed) * 0.3, height * 0.65 + i * 0.9, Math.cos(i * 2 + seed) * 0.3);
+      leaves.scale.set(1.25, 0.78, 1.25);
+      leaves.castShadow = true;
+      canopyGroup.add(leaves);
+    }
+    for (let v = 0; v < 5; v++) {
+      const ang = (v / 5) * Math.PI * 2 + seed;
+      const vine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.12), materials.leavesSwamp);
+      vine.position.set(Math.cos(ang) * 1.25, height * 0.52, Math.sin(ang) * 1.25);
+      canopyGroup.add(vine);
+    }
+  } else if (variant === 'autumn') {
+    // 紅葉の森（真紅・黄金・橙の鮮やかな広葉樹）
+    const autumnMats = [materials.leavesAutumn1, materials.leavesAutumn2, materials.leavesAutumn3];
+    const mainMat = autumnMats[Math.floor(seed * 3) % 3];
+    const subMat = autumnMats[(Math.floor(seed * 3) + 1) % 3];
+    for (let i = 0; i < 3; i++) {
+      const radius = 1.72 - i * 0.3;
+      const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(radius, 1), i === 2 ? subMat : mainMat);
+      leaves.position.set(Math.sin(i * 2 + seed) * 0.25, height * 0.65 + i * 1.02, Math.cos(i * 2 + seed) * 0.25);
+      leaves.scale.set(1.18, 0.85, 1.18);
       leaves.castShadow = true;
       leaves.receiveShadow = true;
       canopyGroup.add(leaves);
     }
-
-    // 周囲のサブリーフ
     for (let s = 0; s < 3; s++) {
-      const subRadius = 0.85;
-      const subGeom = new THREE.DodecahedronGeometry(subRadius, 0);
-      const subLeaf = new THREE.Mesh(subGeom, materials.leavesYellow);
+      const subLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.82, 0), subMat);
       const a = (s / 3) * Math.PI * 2;
       subLeaf.position.set(Math.cos(a) * 1.2, height * 0.75, Math.sin(a) * 1.2);
-      subLeaf.castShadow = true;
       canopyGroup.add(subLeaf);
+    }
+  } else {
+    // 通常の森林・草原の木
+    const isPine = (seed * 10) % 2 > 1.0;
+    const leafMat = (seed > 0.6) ? materials.leaves1 : (seed > 0.3 ? materials.leaves2 : materials.leaves3);
+
+    if (isPine) {
+      const tiers = 4;
+      for (let i = 0; i < tiers; i++) {
+        const radius = 1.9 - i * 0.38;
+        const coneGeom = new THREE.ConeGeometry(radius, 1.6, 7);
+        const cone = new THREE.Mesh(coneGeom, leafMat);
+        cone.position.y = height * 0.5 + i * 1.1;
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        canopyGroup.add(cone);
+      }
+    } else {
+      const tiers = 3;
+      for (let i = 0; i < tiers; i++) {
+        const radius = 1.7 - i * 0.32;
+        const leafGeom = new THREE.DodecahedronGeometry(radius, 0);
+        const leaves = new THREE.Mesh(leafGeom, leafMat);
+        leaves.position.set(
+          Math.sin(i * 2 + seed) * 0.25,
+          height * 0.65 + i * 1.05,
+          Math.cos(i * 2 + seed) * 0.25
+        );
+        leaves.scale.set(1.15, 0.85, 1.15);
+        leaves.castShadow = true;
+        leaves.receiveShadow = true;
+        canopyGroup.add(leaves);
+      }
+
+      for (let s = 0; s < 3; s++) {
+        const subRadius = 0.85;
+        const subGeom = new THREE.DodecahedronGeometry(subRadius, 0);
+        const subLeaf = new THREE.Mesh(subGeom, materials.leavesYellow);
+        const a = (s / 3) * Math.PI * 2;
+        subLeaf.position.set(Math.cos(a) * 1.2, height * 0.75, Math.sin(a) * 1.2);
+        canopyGroup.add(subLeaf);
+      }
     }
   }
 
   return group;
 }
 
-// 岩・鉱石の 3D モデル
-export function createRockModel(type = 'rock', seed = 0) {
+// 砂漠のサボテン 3D モデル
+export function createCactusModel(seed = 0) {
+  const group = new THREE.Group();
+  group.add(createContactShadow(0.95, 0.55));
+
+  const h = 2.0 + (seed % 0.4) * 1.6;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, h, 8), materials.cactusGreen);
+  trunk.position.y = h / 2;
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  group.add(trunk);
+
+  const topCap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), materials.cactusGreen);
+  topCap.position.y = h;
+  group.add(topCap);
+
+  // 左右のサボテン腕
+  const addArm = (side, yFrac) => {
+    const horiz = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.55, 7), materials.cactusGreen);
+    horiz.rotation.z = Math.PI / 2;
+    horiz.position.set(side * 0.36, h * yFrac, 0);
+    horiz.castShadow = true;
+    group.add(horiz);
+
+    const vert = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.72, 7), materials.cactusGreen);
+    vert.position.set(side * 0.58, h * yFrac + 0.32, 0);
+    vert.castShadow = true;
+    group.add(vert);
+
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), materials.cactusGreen);
+    tip.position.set(side * 0.58, h * yFrac + 0.68, 0);
+    group.add(tip);
+  };
+  addArm(-1, 0.48);
+  if (seed > 0.25) addArm(1, 0.62);
+
+  // 頂上の赤い花
+  const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), materials.cactusFlower);
+  flower.position.y = h + 0.24;
+  group.add(flower);
+
+  group.rotation.y = seed * Math.PI * 2;
+  return group;
+}
+
+// 岩・鉱石の 3D モデル（砂岩・氷晶・火山玄武岩バリエーション対応）
+export function createRockModel(type = 'rock', seed = 0, variant = 'normal') {
   const group = new THREE.Group();
   group.add(createContactShadow(1.45, 0.65));
 
   const isIron = type === 'iron_rock';
   const size = 1.25 + (seed % 0.4);
-  const rockGeom = new THREE.DodecahedronGeometry(size, 1);
+  const rockGeom = new THREE.DodecahedronGeometry(size, 0);
 
-  // ランダムな歪みを与えて切り立った天然の岩石にする
   const pos = rockGeom.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i);
@@ -748,24 +934,35 @@ export function createRockModel(type = 'rock', seed = 0) {
   }
   rockGeom.computeVertexNormals();
 
-  const rockMesh = new THREE.Mesh(rockGeom, isIron ? materials.ironRock : materials.rock);
+  let mainMat = isIron ? materials.ironRock : materials.rock;
+  let subMat = materials.rockDark;
+  if (variant === 'sandstone') {
+    mainMat = materials.rockSandstone;
+    subMat = materials.rockSandstone;
+  } else if (variant === 'ice') {
+    mainMat = materials.rockIce;
+    subMat = materials.rockIce;
+  } else if (variant === 'volcanic') {
+    mainMat = materials.rockVolcanic;
+    subMat = materials.rockVolcanic;
+  }
+
+  const rockMesh = new THREE.Mesh(rockGeom, mainMat);
   rockMesh.position.y = size * 0.45;
   rockMesh.castShadow = true;
   rockMesh.receiveShadow = true;
   group.add(rockMesh);
 
-  // 周囲の小石
   const smallRockGeom = new THREE.DodecahedronGeometry(size * 0.32, 0);
-  const subRock1 = new THREE.Mesh(smallRockGeom, materials.rockDark);
+  const subRock1 = new THREE.Mesh(smallRockGeom, subMat);
   subRock1.position.set(size * 0.85, size * 0.15, size * 0.4);
-  subRock1.castShadow = true;
   group.add(subRock1);
 
   if (isIron) {
-    // 鉄鉱脈の突起結晶（キラリと光るゴールド/アンバー結晶）
+    const veinMat = variant === 'volcanic' ? materials.magmaVein : materials.ironVein;
+    const vGeom = new THREE.BoxGeometry(0.32, 0.25, 0.32);
     for (let i = 0; i < 6; i++) {
-      const vGeom = new THREE.BoxGeometry(0.32, 0.25, 0.32);
-      const vein = new THREE.Mesh(vGeom, materials.ironVein);
+      const vein = new THREE.Mesh(vGeom, veinMat);
       const ang = (i / 6) * Math.PI * 2 + seed;
       vein.position.set(
         Math.cos(ang) * (size * 0.65),
@@ -773,7 +970,6 @@ export function createRockModel(type = 'rock', seed = 0) {
         Math.sin(ang) * (size * 0.65)
       );
       vein.rotation.set(ang, i * 0.8, seed);
-      vein.castShadow = true;
       group.add(vein);
     }
   }
@@ -781,14 +977,17 @@ export function createRockModel(type = 'rock', seed = 0) {
   return group;
 }
 
+const _sharedBushMainGeom = new THREE.DodecahedronGeometry(0.95, 0);
+const _sharedBushSubGeom = new THREE.DodecahedronGeometry(0.55, 0);
+const _sharedBerryGeom = new THREE.SphereGeometry(0.12, 5, 5);
+
 // ベリーの茂み 3D モデル
 export function createBushModel(hasBerries = true) {
   const group = new THREE.Group();
   group.add(createContactShadow(1.15, 0.55));
 
   // 中心低木
-  const bushGeom = new THREE.DodecahedronGeometry(0.95, 1);
-  const bush = new THREE.Mesh(bushGeom, materials.bushLeaves);
+  const bush = new THREE.Mesh(_sharedBushMainGeom, materials.bushLeaves);
   bush.scale.set(1.25, 0.8, 1.25);
   bush.position.y = 0.62;
   bush.castShadow = true;
@@ -797,11 +996,9 @@ export function createBushModel(hasBerries = true) {
 
   // サイドの丸みクラスタ
   for (let i = 0; i < 3; i++) {
-    const subGeom = new THREE.DodecahedronGeometry(0.55, 0);
-    const subMesh = new THREE.Mesh(subGeom, materials.bushLeavesDark);
+    const subMesh = new THREE.Mesh(_sharedBushSubGeom, materials.bushLeavesDark);
     const ang = (i / 3) * Math.PI * 2;
     subMesh.position.set(Math.cos(ang) * 0.65, 0.45, Math.sin(ang) * 0.65);
-    subMesh.castShadow = true;
     group.add(subMesh);
   }
 
@@ -811,9 +1008,8 @@ export function createBushModel(hasBerries = true) {
   group.berriesGroup = berriesGroup;
 
   if (hasBerries) {
-    const berryGeom = new THREE.SphereGeometry(0.12, 6, 6);
-    for (let i = 0; i < 10; i++) {
-      const b = new THREE.Mesh(berryGeom, materials.berry);
+    for (let i = 0; i < 8; i++) {
+      const b = new THREE.Mesh(_sharedBerryGeom, materials.berry);
       const phi = Math.random() * Math.PI * 0.55;
       const theta = Math.random() * Math.PI * 2;
       b.position.set(
@@ -821,7 +1017,6 @@ export function createBushModel(hasBerries = true) {
         0.5 + Math.cos(phi) * 0.55,
         Math.sin(phi) * Math.sin(theta) * 1.05
       );
-      b.castShadow = true;
       berriesGroup.add(b);
     }
   }
@@ -881,10 +1076,10 @@ export function createBuildingModel(type) {
 
     group.fireMesh = fireGroup;
 
-    // 温かい光源
+    // 温かい光源（シャドウマップは太陽光に限定してキューブマップ負荷を回避）
     const light = new THREE.PointLight(0xff7700, 2.8, 22, 1.2);
     light.position.set(0, 1.2, 0);
-    light.castShadow = true;
+    light.castShadow = false;
     group.add(light);
     group.light = light;
 
@@ -920,7 +1115,7 @@ export function createBuildingModel(type) {
 
     const light = new THREE.PointLight(0xff9922, 2.0, 18, 1.2);
     light.position.set(0, 2.15, 0);
-    light.castShadow = true;
+    light.castShadow = false;
     group.add(light);
     group.light = light;
 

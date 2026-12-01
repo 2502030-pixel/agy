@@ -245,14 +245,15 @@ export class Player {
         this.y += stepY;
       }
 
-      // 木・石（岩・鉄鉱脈）などの自然オブジェクトの当たり判定と押し出し解決
+      // 木・石（岩・鉄鉱脈）などの自然オブジェクトの当たり判定と押し出し解決（空間ハッシュ使用）
       if (world && world.resources) {
+        const nearbyRes = world.getNearbyResources ? world.getNearbyResources(this.x, this.y, 80) : world.resources;
         for (let iter = 0; iter < 3; iter++) {
-          for (let i = 0; i < world.resources.length; i++) {
-            const res = world.resources[i];
+          for (let i = 0; i < nearbyRes.length; i++) {
+            const res = nearbyRes[i];
             if (res.hp <= 0) continue;
-            if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock') {
-              const resRadius = res.type === 'tree' ? 24 : (res.type === 'iron_rock' ? 24 : 22);
+            if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock' || res.type === 'cactus') {
+              const resRadius = res.type === 'tree' ? 24 : (res.type === 'iron_rock' ? 24 : (res.type === 'cactus' ? 18 : 22));
               const totalRadius = this.radius + resRadius;
               const distX = this.x - res.x;
               const distY = this.y - res.y;
@@ -291,9 +292,10 @@ export class Player {
 
       // マップ外周境界チェック
       const mapPadding = 30;
-      const maxBound = (world.width || 60) * 52 - mapPadding;
-      this.x = Math.max(mapPadding, Math.min(maxBound, this.x));
-      this.y = Math.max(mapPadding, Math.min(maxBound, this.y));
+      const maxBoundX = (world.width || 160) * 52 - mapPadding;
+      const maxBoundY = (world.height || 160) * 52 - mapPadding;
+      this.x = Math.max(mapPadding, Math.min(maxBoundX, this.x));
+      this.y = Math.max(mapPadding, Math.min(maxBoundY, this.y));
 
       // マウス非操作時または移動中は移動方向に自然に向く
       if (input.isTouchActive || !input.hasMouseMoved) {
@@ -426,8 +428,9 @@ export class Player {
       }
     }
 
-    for (let i = world.resources.length - 1; i >= 0; i--) {
-      const res = world.resources[i];
+    const nearbyRes = world.getNearbyResources ? world.getNearbyResources(hitX, hitY, 70) : world.resources;
+    for (let i = nearbyRes.length - 1; i >= 0; i--) {
+      const res = nearbyRes[i];
       if (Math.hypot(hitX - res.x, hitY - res.y) < res.radius + 22) {
         let dmg = 2;
         if (res.type === 'tree') {
@@ -441,6 +444,12 @@ export class Player {
           sound.hitStone();
           for (let p = 0; p < 5; p++) {
             particles.push(new Particle(hitX, hitY, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, '#9e9e9e', 0.45, 3.5));
+          }
+        } else if (res.type === 'cactus') {
+          dmg = itemDef && itemDef.toolType === 'axe' ? (itemDef.chopPower * 5) : 4;
+          sound.hitWood();
+          for (let p = 0; p < 5; p++) {
+            particles.push(new Particle(hitX, hitY, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, '#2f855a', 0.45, 3.2));
           }
         } else if (res.type === 'berry_bush') {
           if (res.hasBerries) {
@@ -467,7 +476,8 @@ export class Player {
             particles.push(new Particle(res.x, res.y, (Math.random() - 0.5) * 70, -25 - Math.random() * 30, '#84cc16', 0.5, 3));
           }
           popups.push(new PopupText(`+${cropDef ? cropDef.name : cropId}`, res.x, res.y, '#a3e635'));
-          world.resources.splice(i, 1);
+          const idx = world.resources.indexOf(res);
+          if (idx !== -1) world.resources.splice(idx, 1);
           return;
         }
 
@@ -480,13 +490,21 @@ export class Player {
           if (res.type === 'tree') {
             entities.droppedItems.push(new DroppedItem('wood', 3 + Math.floor(Math.random() * 3), res.x, res.y));
             entities.droppedItems.push(new DroppedItem('stick', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+          } else if (res.type === 'cactus') {
+            entities.droppedItems.push(new DroppedItem('wood', 1 + Math.floor(Math.random() * 2), res.x, res.y));
+            entities.droppedItems.push(new DroppedItem('fiber', 2, res.x, res.y));
+            entities.droppedItems.push(new DroppedItem('berry', 1, res.x, res.y));
           } else if (res.type === 'rock') {
             entities.droppedItems.push(new DroppedItem('stone', 3 + Math.floor(Math.random() * 3), res.x, res.y));
           } else if (res.type === 'iron_rock') {
-            entities.droppedItems.push(new DroppedItem('iron_ore', 2 + Math.floor(Math.random() * 2), res.x, res.y));
+            const ironCount = res.variant === 'volcanic'
+              ? (3 + Math.floor(Math.random() * 2))
+              : (2 + Math.floor(Math.random() * 2));
+            entities.droppedItems.push(new DroppedItem('iron_ore', ironCount, res.x, res.y));
             entities.droppedItems.push(new DroppedItem('stone', 1 + Math.floor(Math.random() * 2), res.x, res.y));
           }
-          world.resources.splice(i, 1);
+          const idx = world.resources.indexOf(res);
+          if (idx !== -1) world.resources.splice(idx, 1);
         }
         return;
       }

@@ -1,8 +1,8 @@
-// 高速・軽量化された三人称（2.5D クォータービュー）ワールドレンダリング
+// 広大なマルチバイオーム・ワールド生成＆高速ミニマップレンダリング
 
 export const TILE_SIZE = 52;
-export const WORLD_WIDTH = 90;
-export const WORLD_HEIGHT = 90;
+export const WORLD_WIDTH = 160;
+export const WORLD_HEIGHT = 160;
 export const PITCH_RATIO = 0.72;
 
 export const BIOMES = {
@@ -11,7 +11,28 @@ export const BIOMES = {
   SAND: 2,
   GRASS: 3,
   FOREST: 4,
-  MOUNTAIN: 5
+  MOUNTAIN: 5,
+  DESERT: 6,
+  SAVANNA: 7,
+  SWAMP: 8,
+  AUTUMN_FOREST: 9,
+  SNOW: 10,
+  VOLCANIC: 11
+};
+
+export const BIOME_INFO = {
+  [BIOMES.DEEP_WATER]: { name: '深海', icon: '🌊', rgb: [14, 39, 64] },
+  [BIOMES.WATER]: { name: '浅瀬・水辺', icon: '💧', rgb: [25, 94, 147] },
+  [BIOMES.SAND]: { name: '砂浜', icon: '🏖️', rgb: [223, 190, 131] },
+  [BIOMES.GRASS]: { name: '草原', icon: '🌿', rgb: [66, 142, 62] },
+  [BIOMES.FOREST]: { name: '森林', icon: '🌲', rgb: [34, 88, 34] },
+  [BIOMES.MOUNTAIN]: { name: '岩山', icon: '⛰️', rgb: [98, 112, 126] },
+  [BIOMES.DESERT]: { name: '砂漠', icon: '🏜️', rgb: [219, 162, 86] },
+  [BIOMES.SAVANNA]: { name: 'サバンナ', icon: '🦁', rgb: [164, 158, 58] },
+  [BIOMES.SWAMP]: { name: '湿地帯', icon: '🐊', rgb: [54, 84, 58] },
+  [BIOMES.AUTUMN_FOREST]: { name: '紅葉の森', icon: '🍁', rgb: [184, 82, 34] },
+  [BIOMES.SNOW]: { name: '雪原', icon: '❄️', rgb: [226, 240, 250] },
+  [BIOMES.VOLCANIC]: { name: '火山荒野', icon: '🌋', rgb: [62, 46, 54] }
 };
 
 // 高速ルックアップ用カラーパレット
@@ -19,9 +40,15 @@ const BIOME_PALETTE = {
   [BIOMES.DEEP_WATER]: '#0e2740',
   [BIOMES.WATER]: '#195e93',
   [BIOMES.SAND]: '#dfbe83',
-  [BIOMES.GRASS]: '#3c7932',
-  [BIOMES.FOREST]: '#22471c',
-  [BIOMES.MOUNTAIN]: '#566573'
+  [BIOMES.GRASS]: '#428e3e',
+  [BIOMES.FOREST]: '#225822',
+  [BIOMES.MOUNTAIN]: '#62707e',
+  [BIOMES.DESERT]: '#dba256',
+  [BIOMES.SAVANNA]: '#a49e3a',
+  [BIOMES.SWAMP]: '#36543a',
+  [BIOMES.AUTUMN_FOREST]: '#b85222',
+  [BIOMES.SNOW]: '#e2f0fa',
+  [BIOMES.VOLCANIC]: '#3e2e36'
 };
 
 export class World {
@@ -35,22 +62,84 @@ export class World {
     this.timeSpeed = 0.035;
     this.windTime = 0;
 
-    // ミニマップ事前描画バッファ（毎フレームのピクセル再生成をゼロにする）
+    // 空間ハッシュ（近傍リソース高速検索用）
+    this._bucketSize = TILE_SIZE * 4;
+    this._resBuckets = null;
+    this._resBucketCols = 0;
+    this._resBucketRows = 0;
+    this._resBucketCount = -1;
+    this._nearbyResult = [];
+
+    // ミニマップ事前描画バッファ
     this.minimapBgCanvas = null;
+  }
+
+  rebuildResourceBuckets() {
+    this._bucketSize = TILE_SIZE * 4;
+    this._resBucketCols = Math.ceil((this.width * TILE_SIZE) / this._bucketSize) + 1;
+    this._resBucketRows = Math.ceil((this.height * TILE_SIZE) / this._bucketSize) + 1;
+    const total = this._resBucketCols * this._resBucketRows;
+    this._resBuckets = new Array(total);
+    for (let i = 0; i < total; i++) this._resBuckets[i] = [];
+
+    for (let i = 0; i < this.resources.length; i++) {
+      const r = this.resources[i];
+      if (!r || r.hp <= 0) continue;
+      const bx = Math.max(0, Math.min(this._resBucketCols - 1, Math.floor(r.x / this._bucketSize)));
+      const by = Math.max(0, Math.min(this._resBucketRows - 1, Math.floor(r.y / this._bucketSize)));
+      this._resBuckets[by * this._resBucketCols + bx].push(r);
+    }
+    this._resBucketCount = this.resources.length;
+  }
+
+  getNearbyResources(worldX, worldY, radius = 90) {
+    if (!this._resBuckets || this._resBucketCount !== this.resources.length) {
+      this.rebuildResourceBuckets();
+    }
+    const out = this._nearbyResult;
+    out.length = 0;
+    const bs = this._bucketSize;
+    const minBx = Math.max(0, Math.floor((worldX - radius) / bs));
+    const maxBx = Math.min(this._resBucketCols - 1, Math.floor((worldX + radius) / bs));
+    const minBy = Math.max(0, Math.floor((worldY - radius) / bs));
+    const maxBy = Math.min(this._resBucketRows - 1, Math.floor((worldY + radius) / bs));
+
+    for (let by = minBy; by <= maxBy; by++) {
+      const rowOff = by * this._resBucketCols;
+      for (let bx = minBx; bx <= maxBx; bx++) {
+        const bucket = this._resBuckets[rowOff + bx];
+        for (let i = 0; i < bucket.length; i++) {
+          const r = bucket[i];
+          if (r.hp > 0) out.push(r);
+        }
+      }
+    }
+    return out;
   }
 
   generate() {
     const centerX = this.width / 2;
     const centerY = this.height / 2;
     const maxRadius = Math.min(centerX, centerY) * 0.88;
+    const seed = Math.random() * 100;
 
     const pseudoNoise = (x, y, freq) => {
+      const sx = x + seed;
+      const sy = y + seed * 1.37;
       return (
-        Math.sin(x * freq + 1.3) * Math.cos(y * freq + 2.7) +
-        Math.sin((x + y) * (freq * 1.8)) * 0.5 +
-        Math.cos((x * 0.7 - y * 1.3) * (freq * 0.95)) * 0.35
+        Math.sin(sx * freq + 1.3) * Math.cos(sy * freq + 2.7) +
+        Math.sin((sx + sy) * (freq * 1.75)) * 0.48 +
+        Math.cos((sx * 0.72 - sy * 1.28) * (freq * 0.95)) * 0.35
       );
     };
+
+    // 周囲の離島（サテライトアイランド）中心座標
+    const islets = [
+      { x: centerX - maxRadius * 0.78, y: centerY - maxRadius * 0.62, r: maxRadius * 0.28, biome: BIOMES.SNOW },
+      { x: centerX + maxRadius * 0.82, y: centerY + maxRadius * 0.58, r: maxRadius * 0.26, biome: BIOMES.SWAMP },
+      { x: centerX - maxRadius * 0.72, y: centerY + maxRadius * 0.72, r: maxRadius * 0.25, biome: BIOMES.DESERT },
+      { x: centerX + maxRadius * 0.75, y: centerY - maxRadius * 0.68, r: maxRadius * 0.24, biome: BIOMES.VOLCANIC }
+    ];
 
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
@@ -59,38 +148,92 @@ export class World {
         const dist = Math.sqrt(dx * dx + dy * dy);
         const normDist = dist / maxRadius;
 
-        const n = pseudoNoise(x, y, 0.07) * 0.28 + pseudoNoise(x, y, 0.15) * 0.14;
-        const elevation = 1.0 - normDist + n;
+        const coastNoise = pseudoNoise(x, y, 0.045) * 0.24 + pseudoNoise(x, y, 0.11) * 0.12;
+        let elevation = 1.04 - normDist + coastNoise;
+
+        // 離島による地形隆起
+        let forcedIsletBiome = null;
+        for (let k = 0; k < islets.length; k++) {
+          const isl = islets[k];
+          const idist = Math.hypot(x - isl.x, y - isl.y) / isl.r;
+          const iElev = 0.62 - idist * 0.55 + pseudoNoise(x, y, 0.12) * 0.12;
+          if (iElev > elevation) {
+            elevation = iElev;
+            forcedIsletBiome = isl.biome;
+          }
+        }
+
+        const moisture = pseudoNoise(x + 31, y - 19, 0.038);
+        const detail = pseudoNoise(x - 17, y + 43, 0.14);
+        const nx = dx / maxRadius;
+        const ny = dy / maxRadius;
 
         let biome;
-        if (elevation < 0.14) {
+        if (elevation < 0.13) {
           biome = BIOMES.DEEP_WATER;
-        } else if (elevation < 0.26) {
+        } else if (elevation < 0.25) {
           biome = BIOMES.WATER;
-        } else if (elevation < 0.36) {
+        } else if (elevation < 0.34) {
           biome = BIOMES.SAND;
-        } else if (elevation < 0.70) {
-          const fNoise = pseudoNoise(x, y, 0.18);
-          biome = fNoise > 0.08 ? BIOMES.FOREST : BIOMES.GRASS;
+        } else if (forcedIsletBiome !== null && elevation > 0.37) {
+          biome = forcedIsletBiome;
+          if (forcedIsletBiome === BIOMES.SNOW && elevation > 0.62) biome = BIOMES.MOUNTAIN;
         } else {
-          biome = BIOMES.MOUNTAIN;
+          // 中央付近 (normDist < 0.24) は安全で穏やかな草原・森林に保つ
+          if (normDist < 0.24) {
+            biome = detail > 0.14 ? BIOMES.FOREST : BIOMES.GRASS;
+          } else if (elevation > 0.86) {
+            // 高地：北東は火山、北部は雪山、その他は岩山
+            if (nx > 0.18 && ny < -0.05) {
+              biome = BIOMES.VOLCANIC;
+            } else if (ny < -0.25) {
+              biome = elevation > 0.96 ? BIOMES.MOUNTAIN : BIOMES.SNOW;
+            } else {
+              biome = BIOMES.MOUNTAIN;
+            }
+          } else {
+            // 気候帯と方角による多彩なバイオーム配置
+            const coldScore = -ny + detail * 0.16;
+            const heatScore = ny + detail * 0.16;
+            const eastScore = nx + moisture * 0.22;
+            const westScore = -nx + moisture * 0.22;
+
+            if (nx > 0.28 && ny < -0.18 && elevation > 0.52) {
+              biome = BIOMES.VOLCANIC;
+            } else if (coldScore > 0.34) {
+              biome = elevation > 0.72 && detail > 0.35 ? BIOMES.MOUNTAIN : BIOMES.SNOW;
+            } else if (heatScore > 0.38 && nx < 0.28) {
+              biome = (heatScore > 0.56 || moisture < -0.18) ? BIOMES.DESERT : BIOMES.SAVANNA;
+            } else if (heatScore > 0.22 && moisture < 0.05 && nx < 0.32) {
+              biome = BIOMES.SAVANNA;
+            } else if (eastScore > 0.34 && ny > -0.12 && elevation < 0.68) {
+              biome = BIOMES.SWAMP;
+            } else if (westScore > 0.30 && ny < 0.22) {
+              biome = BIOMES.AUTUMN_FOREST;
+            } else {
+              biome = detail > 0.10 ? BIOMES.FOREST : BIOMES.GRASS;
+            }
+          }
         }
 
         this.tiles[y * this.width + x] = biome;
       }
     }
 
-    for (let i = 0; i < 3; i++) {
-      const lakeX = Math.floor(centerX + (Math.random() - 0.5) * 30);
-      const lakeY = Math.floor(centerY + (Math.random() - 0.5) * 30);
-      const lakeRadius = 3 + Math.floor(Math.random() * 3);
+    // 淡水の湖を複数配置（草原・森林・サバンナ・湿地帯周辺）
+    for (let i = 0; i < 6; i++) {
+      const lakeX = Math.floor(centerX + (Math.random() - 0.5) * (this.width * 0.52));
+      const lakeY = Math.floor(centerY + (Math.random() - 0.5) * (this.height * 0.52));
+      const tileAt = this.getTile(lakeX, lakeY);
+      if (tileAt === BIOMES.DEEP_WATER || tileAt === BIOMES.DESERT || tileAt === BIOMES.VOLCANIC) continue;
+      const lakeRadius = 3 + Math.floor(Math.random() * 4);
 
       for (let ly = -lakeRadius; ly <= lakeRadius; ly++) {
         for (let lx = -lakeRadius; lx <= lakeRadius; lx++) {
-          if (lx * lx + ly * ly <= lakeRadius * lakeRadius) {
+          if (lx * lx + ly * ly <= lakeRadius * lakeRadius + (Math.random() - 0.5) * 2) {
             const tx = lakeX + lx;
             const ty = lakeY + ly;
-            if (this.isValidTile(tx, ty)) {
+            if (this.isValidTile(tx, ty) && this.getTile(tx, ty) !== BIOMES.DEEP_WATER) {
               this.tiles[ty * this.width + tx] = BIOMES.WATER;
             }
           }
@@ -104,7 +247,7 @@ export class World {
 
   // ミニマップを1度だけ事前描画
   preRenderMinimap() {
-    const size = 120;
+    const size = 160;
     this.minimapBgCanvas = document.createElement('canvas');
     this.minimapBgCanvas.width = size;
     this.minimapBgCanvas.height = size;
@@ -116,20 +259,11 @@ export class World {
 
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        const tx = Math.floor(x / scale);
-        const ty = Math.floor(y / scale);
+        const tx = Math.min(this.width - 1, Math.floor(x / scale));
+        const ty = Math.min(this.height - 1, Math.floor(y / scale));
         const biome = this.tiles[ty * this.width + tx];
-
-        let r, g, b;
-        switch (biome) {
-          case BIOMES.DEEP_WATER: r = 14; g = 39; b = 64; break;
-          case BIOMES.WATER: r = 25; g = 94; b = 147; break;
-          case BIOMES.SAND: r = 223; g = 190; b = 131; break;
-          case BIOMES.GRASS: r = 60; g = 121; b = 50; break;
-          case BIOMES.FOREST: r = 34; g = 71; b = 28; break;
-          case BIOMES.MOUNTAIN: r = 86; g = 101; b = 115; break;
-          default: r = 0; g = 0; b = 0;
-        }
+        const info = BIOME_INFO[biome] || BIOME_INFO[BIOMES.GRASS];
+        const [r, g, b] = info.rgb;
 
         const idx = (y * size + x) * 4;
         data[idx] = r;
@@ -150,6 +284,13 @@ export class World {
     return this.tiles[y * this.width + x];
   }
 
+  getBiomeAtWorld(worldX, worldY) {
+    const tx = Math.floor(worldX / TILE_SIZE);
+    const ty = Math.floor(worldY / TILE_SIZE);
+    const biome = this.getTile(tx, ty);
+    return { id: biome, ...(BIOME_INFO[biome] || BIOME_INFO[BIOMES.GRASS]) };
+  }
+
   isWater(x, y) {
     const tile = this.getTile(x, y);
     return tile === BIOMES.WATER || tile === BIOMES.DEEP_WATER;
@@ -166,129 +307,134 @@ export class World {
     this.resources = [];
     let idCounter = 1;
 
+    const pushTree = (wx, wy, variant = 'normal') => {
+      this.resources.push({
+        id: idCounter++,
+        type: 'tree',
+        variant,
+        x: wx,
+        y: wy,
+        radius: 24,
+        maxHp: 25,
+        hp: 25,
+        shake: 0,
+        swayOffset: Math.random() * Math.PI * 2,
+        seed: Math.random()
+      });
+    };
+
+    const pushRock = (wx, wy, isIron = false, variant = 'normal', radius = 20) => {
+      this.resources.push({
+        id: idCounter++,
+        type: isIron ? 'iron_rock' : 'rock',
+        variant,
+        x: wx,
+        y: wy,
+        radius,
+        maxHp: isIron ? (variant === 'volcanic' ? 60 : 50) : 35,
+        hp: isIron ? (variant === 'volcanic' ? 60 : 50) : 35,
+        shake: 0,
+        seed: Math.random()
+      });
+    };
+
+    const pushBush = (wx, wy) => {
+      this.resources.push({
+        id: idCounter++,
+        type: 'berry_bush',
+        x: wx,
+        y: wy,
+        radius: 17,
+        maxHp: 10,
+        hp: 10,
+        hasBerries: true,
+        regrowTimer: 0,
+        shake: 0,
+        swayOffset: Math.random() * Math.PI * 2
+      });
+    };
+
+    const pushWildCrop = (wx, wy, wildType) => {
+      this.resources.push({
+        id: idCounter++,
+        type: wildType,
+        x: wx,
+        y: wy,
+        radius: 16,
+        maxHp: 8,
+        hp: 8,
+        shake: 0,
+        swayOffset: Math.random() * Math.PI * 2,
+        seed: Math.random()
+      });
+    };
+
     for (let y = 3; y < this.height - 3; y++) {
       for (let x = 3; x < this.width - 3; x++) {
         const tile = this.getTile(x, y);
         const wx = x * TILE_SIZE + TILE_SIZE / 2 + (Math.random() - 0.5) * 16;
         const wy = y * TILE_SIZE + TILE_SIZE / 2 + (Math.random() - 0.5) * 16;
+        const r = Math.random();
 
         if (tile === BIOMES.FOREST) {
-          if (Math.random() < 0.35) {
-            this.resources.push({
-              id: idCounter++,
-              type: 'tree',
-              x: wx,
-              y: wy,
-              radius: 24,
-              maxHp: 25,
-              hp: 25,
-              shake: 0,
-              swayOffset: Math.random() * Math.PI * 2,
-              seed: Math.random()
-            });
-          } else if (Math.random() < 0.10) {
-            this.resources.push({
-              id: idCounter++,
-              type: 'berry_bush',
-              x: wx,
-              y: wy,
-              radius: 17,
-              maxHp: 10,
-              hp: 10,
-              hasBerries: true,
-              regrowTimer: 0,
-              shake: 0,
-              swayOffset: Math.random() * Math.PI * 2
-            });
-          }
+          if (r < 0.24) pushTree(wx, wy, 'normal');
+          else if (r < 0.32) pushBush(wx, wy);
         } else if (tile === BIOMES.GRASS) {
-          if (Math.random() < 0.10) {
-            this.resources.push({
-              id: idCounter++,
-              type: 'tree',
-              x: wx,
-              y: wy,
-              radius: 24,
-              maxHp: 25,
-              hp: 25,
-              shake: 0,
-              swayOffset: Math.random() * Math.PI * 2,
-              seed: Math.random()
-            });
-          } else if (Math.random() < 0.08) {
-            this.resources.push({
-              id: idCounter++,
-              type: 'rock',
-              x: wx,
-              y: wy,
-              radius: 19,
-              maxHp: 35,
-              hp: 35,
-              shake: 0,
-              seed: Math.random()
-            });
-          } else if (Math.random() < 0.07) {
-            this.resources.push({
-              id: idCounter++,
-              type: 'berry_bush',
-              x: wx,
-              y: wy,
-              radius: 17,
-              maxHp: 10,
-              hp: 10,
-              hasBerries: true,
-              regrowTimer: 0,
-              shake: 0,
-              swayOffset: Math.random() * Math.PI * 2
-            });
-          } else if (Math.random() < 0.055) {
+          if (r < 0.08) pushTree(wx, wy, 'normal');
+          else if (r < 0.14) pushRock(wx, wy, false, 'normal', 19);
+          else if (r < 0.19) pushBush(wx, wy);
+          else if (r < 0.24) {
             const cropTypes = ['wild_wheat', 'wild_carrot', 'wild_tomato', 'wild_potato'];
-            const wildType = cropTypes[Math.floor(Math.random() * cropTypes.length)];
-            this.resources.push({
-              id: idCounter++,
-              type: wildType,
-              x: wx,
-              y: wy,
-              radius: 16,
-              maxHp: 8,
-              hp: 8,
-              shake: 0,
-              swayOffset: Math.random() * Math.PI * 2,
-              seed: Math.random()
-            });
+            pushWildCrop(wx, wy, cropTypes[Math.floor(Math.random() * cropTypes.length)]);
           }
         } else if (tile === BIOMES.MOUNTAIN) {
-          if (Math.random() < 0.32) {
-            const isIron = Math.random() < 0.4;
-            this.resources.push({
-              id: idCounter++,
-              type: isIron ? 'iron_rock' : 'rock',
-              x: wx,
-              y: wy,
-              radius: 20,
-              maxHp: isIron ? 50 : 35,
-              hp: isIron ? 50 : 35,
-              shake: 0,
-              seed: Math.random()
-            });
+          if (r < 0.23) {
+            pushRock(wx, wy, Math.random() < 0.42, 'normal', 20);
           }
         } else if (tile === BIOMES.SAND) {
-          if (Math.random() < 0.04) {
+          if (r < 0.04) pushTree(wx, wy, 'palm');
+          else if (r < 0.07) pushRock(wx, wy, false, 'sandstone', 15);
+        } else if (tile === BIOMES.DESERT) {
+          if (r < 0.075) {
             this.resources.push({
               id: idCounter++,
-              type: 'rock',
+              type: 'cactus',
               x: wx,
               y: wy,
-              radius: 14,
-              maxHp: 20,
-              hp: 20,
+              radius: 17,
+              maxHp: 18,
+              hp: 18,
               shake: 0,
               seed: Math.random()
             });
+          } else if (r < 0.13) {
+            pushRock(wx, wy, false, 'sandstone', 18);
           }
+        } else if (tile === BIOMES.SAVANNA) {
+          if (r < 0.075) pushTree(wx, wy, 'acacia');
+          else if (r < 0.115) pushRock(wx, wy, false, 'sandstone', 18);
+          else if (r < 0.165) pushWildCrop(wx, wy, Math.random() < 0.7 ? 'wild_wheat' : 'wild_carrot');
+          else if (r < 0.195) pushBush(wx, wy);
+        } else if (tile === BIOMES.SWAMP) {
+          if (r < 0.15) pushTree(wx, wy, 'swamp');
+          else if (r < 0.21) pushBush(wx, wy);
+          else if (r < 0.26) pushWildCrop(wx, wy, Math.random() < 0.5 ? 'wild_tomato' : 'wild_potato');
+        } else if (tile === BIOMES.AUTUMN_FOREST) {
+          if (r < 0.22) pushTree(wx, wy, 'autumn');
+          else if (r < 0.29) pushBush(wx, wy);
+          else if (r < 0.335) pushWildCrop(wx, wy, Math.random() < 0.5 ? 'wild_carrot' : 'wild_wheat');
+        } else if (tile === BIOMES.SNOW) {
+          if (r < 0.14) pushTree(wx, wy, 'snow');
+          else if (r < 0.21) pushRock(wx, wy, false, 'ice', 19);
+          else if (r < 0.26) pushRock(wx, wy, true, 'ice', 20);
+        } else if (tile === BIOMES.VOLCANIC) {
+          if (r < 0.13) pushRock(wx, wy, true, 'volcanic', 21);
+          else if (r < 0.25) pushRock(wx, wy, false, 'volcanic', 19);
+          else if (r < 0.31) pushTree(wx, wy, 'dead');
         }
       }
     }
+    this.rebuildResourceBuckets();
   }
 
   update(dt) {
@@ -346,7 +492,6 @@ export class World {
     return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
   }
 
-  // 時間帯の詳細情報（アイコン・時間帯名称・時間帯ID・夜フラグ）
   getTimePhaseInfo() {
     const t = this.timeOfDay;
     if (t >= 4.5 && t < 6.5) {
@@ -370,7 +515,6 @@ export class World {
     return this.timeOfDay >= 19.5 || this.timeOfDay < 5.0;
   }
 
-  // 高速化された三人称タイルレンダリング（グラデーション生成を撤廃）
   renderTiles(ctx, camera) {
     const tileH = TILE_SIZE * PITCH_RATIO;
     const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
@@ -387,11 +531,9 @@ export class World {
         const biome = this.tiles[y * this.width + x];
         const screenX = x * TILE_SIZE - camera.x;
 
-        // パレットによる一発塗り
-        ctx.fillStyle = BIOME_PALETTE[biome] || '#22471c';
+        ctx.fillStyle = BIOME_PALETTE[biome] || '#225822';
         ctx.fillRect(screenX, screenY, TILE_SIZE + 0.5, tileH + 0.5);
 
-        // 必要最小限の軽量ディテール
         if (biome === BIOMES.WATER) {
           ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
           const waveOff = Math.sin(time + x * 0.5 + y) * 4;
@@ -406,171 +548,27 @@ export class World {
     }
   }
 
-  // 最適化された三人称立体リソース描画
   renderResources(ctx, camera) {
-    const time = this.windTime;
-
-    // 画面内のみ厳密にフィルタリング
-    const visible = [];
-    for (let i = 0; i < this.resources.length; i++) {
-      const res = this.resources[i];
-      const sy = (res.y * PITCH_RATIO) - camera.y;
-      if (
-        res.x + res.radius >= camera.x - 30 &&
-        res.x - res.radius <= camera.x + camera.width + 30 &&
-        sy >= -70 &&
-        sy <= camera.height + 40
-      ) {
-        visible.push(res);
-      }
-    }
-
-    // Yソート
-    visible.sort((a, b) => a.y - b.y);
-
-    for (let i = 0; i < visible.length; i++) {
-      const res = visible[i];
-      const sx = res.x - camera.x + (res.shake > 0 ? (Math.random() - 0.5) * res.shake : 0);
-      const sy = (res.y * PITCH_RATIO) - camera.y;
-
-      // 接地影
-      ctx.fillStyle = 'rgba(8, 12, 20, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + 4, res.radius * 1.05, res.radius * 0.38, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (res.type === 'tree') {
-        const wind = Math.sin(time + res.swayOffset) * 4;
-
-        // 幹
-        ctx.fillStyle = '#4e342e';
-        ctx.beginPath();
-        ctx.roundRect(sx - 7, sy - 28, 14, 32, [2, 2, 4, 4]);
-        ctx.fill();
-
-        // 根
-        ctx.fillStyle = '#3e2723';
-        ctx.beginPath();
-        ctx.moveTo(sx - 11, sy + 4);
-        ctx.lineTo(sx - 5, sy - 8);
-        ctx.lineTo(sx + 5, sy - 8);
-        ctx.lineTo(sx + 11, sy + 4);
-        ctx.closePath();
-        ctx.fill();
-
-        // キャノピー（下層・中層・ハイライト）
-        ctx.fillStyle = '#1b5e20';
-        ctx.beginPath();
-        ctx.arc(sx + wind * 0.5, sy - 40, 25, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#2e7d32';
-        ctx.beginPath();
-        ctx.arc(sx + wind * 0.8, sy - 46, 23, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#4caf50';
-        ctx.beginPath();
-        ctx.arc(sx + wind * 1.0 - 5, sy - 52, 9, 0, Math.PI * 2);
-        ctx.arc(sx + wind * 1.0 + 5, sy - 48, 8, 0, Math.PI * 2);
-        ctx.fill();
-
-      } else if (res.type === 'rock' || res.type === 'iron_rock') {
-        const isIron = res.type === 'iron_rock';
-
-        ctx.save();
-        ctx.translate(sx, sy - 6);
-
-        ctx.fillStyle = isIron ? '#455a64' : '#607d8b';
-        ctx.beginPath();
-        ctx.moveTo(-res.radius * 0.85, res.radius * 0.3);
-        ctx.lineTo(-res.radius, -res.radius * 0.4);
-        ctx.lineTo(-res.radius * 0.4, -res.radius * 0.9);
-        ctx.lineTo(res.radius * 0.6, -res.radius * 0.8);
-        ctx.lineTo(res.radius, -res.radius * 0.2);
-        ctx.lineTo(res.radius * 0.75, res.radius * 0.5);
-        ctx.lineTo(0, res.radius * 0.6);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.strokeStyle = isIron ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 255, 255, 0.35)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(-res.radius * 0.4, -res.radius * 0.9);
-        ctx.lineTo(0, -2);
-        ctx.lineTo(res.radius * 0.6, -res.radius * 0.8);
-        ctx.stroke();
-
-        if (isIron) {
-          ctx.fillStyle = '#ffb300';
-          ctx.beginPath();
-          ctx.arc(-4, -6, 3.5, 0, Math.PI * 2);
-          ctx.arc(5, 0, 4, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#fff9c4';
-          ctx.beginPath();
-          ctx.arc(-5, -7, 1.6, 0, Math.PI * 2);
-          ctx.arc(4, -1, 1.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-
-      } else if (res.type === 'berry_bush') {
-        const wind = Math.sin(time + res.swayOffset) * 2;
-
-        ctx.fillStyle = '#1b5e20';
-        ctx.beginPath();
-        ctx.arc(sx + wind, sy - 8, res.radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#33691e';
-        ctx.beginPath();
-        ctx.arc(sx + wind - 3, sy - 11, res.radius * 0.8, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (res.hasBerries) {
-          ctx.fillStyle = '#c2185b';
-          const berries = [[-6, -12], [5, -11], [-3, -4], [6, -5]];
-          for (let b = 0; b < berries.length; b++) {
-            const bx = sx + wind + berries[b][0];
-            const by = sy + berries[b][1];
-            ctx.beginPath();
-            ctx.arc(bx, by, 3.8, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      }
-
-      if (res.hp < res.maxHp) {
-        const barW = 32;
-        const barH = 4;
-        const pct = Math.max(0, res.hp / res.maxHp);
-        const by = sy - (res.type === 'tree' ? 68 : 25);
-
-        ctx.fillStyle = 'rgba(10, 14, 20, 0.85)';
-        ctx.fillRect(sx - barW / 2, by, barW, barH);
-        ctx.fillStyle = '#ff5722';
-        ctx.fillRect(sx - barW / 2, by, barW * pct, barH);
-      }
-    }
+    // 3Dレンダラーを主描画として使用
   }
 
-  // 1発で描画される超高速ミニマップ（毎フレームの重いループ全廃）
   renderMinimap(canvas, playerX, playerY) {
     if (!this.minimapBgCanvas) return;
     const ctx = canvas.getContext('2d');
 
-    // 焼き込み済み背景を1発コピー (0.01ms)
-    ctx.drawImage(this.minimapBgCanvas, 0, 0);
+    ctx.drawImage(this.minimapBgCanvas, 0, 0, canvas.width, canvas.height);
 
-    // プレイヤーの点だけ描画
     const pMinimapX = (playerX / (this.width * TILE_SIZE)) * canvas.width;
     const pMinimapY = (playerY / (this.height * TILE_SIZE)) * canvas.height;
 
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(pMinimapX, pMinimapY, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = '#ff1744';
     ctx.beginPath();
-    ctx.arc(pMinimapX, pMinimapY, 3.5, 0, Math.PI * 2);
+    ctx.arc(pMinimapX, pMinimapY, 3.0, 0, Math.PI * 2);
     ctx.fill();
   }
 }

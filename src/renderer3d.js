@@ -5,6 +5,7 @@ import {
   createHeldToolMesh,
   createTreeModel,
   createRockModel,
+  createCactusModel,
   createBushModel,
   createBuildingModel,
   updateFarmlandModel,
@@ -29,8 +30,8 @@ const TIME_KEYFRAMES = [
     sky: 0x0f172a,
     zenith: 0x050914,
     fog: 0x111a2e,
-    fogNear: 55,
-    fogFar: 225,
+    fogNear: 38,
+    fogFar: 88,
     sunIntensity: 0.0,
     sunColor: 0xffaa66,
     moonIntensity: 0.72,
@@ -50,8 +51,8 @@ const TIME_KEYFRAMES = [
     sky: 0x141e33,
     zenith: 0x080d1a,
     fog: 0x141e33,
-    fogNear: 55,
-    fogFar: 225,
+    fogNear: 38,
+    fogFar: 88,
     sunIntensity: 0.0,
     sunColor: 0xff9944,
     moonIntensity: 0.65,
@@ -71,155 +72,155 @@ const TIME_KEYFRAMES = [
     sky: 0x4b3556,
     zenith: 0x1d1c3d,
     fog: 0x453252,
-    fogNear: 58,
-    fogFar: 235,
-    sunIntensity: 0.22,
-    sunColor: 0xff7e44,
+    fogNear: 40,
+    fogFar: 92,
+    sunIntensity: 0.42,
+    sunColor: 0xff8547,
     moonIntensity: 0.35,
     moonColor: 0x829fc4,
     ambientColor: 0x4e3e58,
-    ambientIntensity: 0.50,
+    ambientIntensity: 0.44,
     hemiSky: 0x564468,
     hemiGround: 0x221f2e,
-    hemiIntensity: 0.50,
+    hemiIntensity: 0.44,
     nightFactor: 0.68,
     starOpacity: 0.50,
     cloudColor: 0x8f6b7f,
-    envIntensity: 0.42
+    envIntensity: 0.40
   },
   {
     t: 6.2,
     sky: 0xf48b56,
     zenith: 0x3c629c,
     fog: 0xe68455,
-    fogNear: 68,
-    fogFar: 250,
-    sunIntensity: 1.18,
-    sunColor: 0xffae63,
+    fogNear: 44,
+    fogFar: 98,
+    sunIntensity: 1.55,
+    sunColor: 0xffa654,
     moonIntensity: 0.05,
     moonColor: 0x829fc4,
     ambientColor: 0x856050,
-    ambientIntensity: 0.68,
+    ambientIntensity: 0.48,
     hemiSky: 0xb5795e,
     hemiGround: 0x3d2f27,
-    hemiIntensity: 0.64,
+    hemiIntensity: 0.52,
     nightFactor: 0.08,
     starOpacity: 0.0,
     cloudColor: 0xffd2b3,
-    envIntensity: 0.65
+    envIntensity: 0.58
   },
   {
     t: 7.5,
     sky: 0x8bc8f5,
     zenith: 0x2f79c9,
     fog: 0x8bc8f5,
-    fogNear: 74,
-    fogFar: 270,
-    sunIntensity: 1.38,
-    sunColor: 0xfff2dc,
+    fogNear: 48,
+    fogFar: 105,
+    sunIntensity: 1.75,
+    sunColor: 0xffe8c2,
     moonIntensity: 0.0,
     moonColor: 0x92b2de,
     ambientColor: 0xd0e2f2,
-    ambientIntensity: 0.52,
+    ambientIntensity: 0.40,
     hemiSky: 0xebf5ff,
     hemiGround: 0x485844,
-    hemiIntensity: 0.55,
+    hemiIntensity: 0.48,
     nightFactor: 0.0,
     starOpacity: 0.0,
     cloudColor: 0xffffff,
-    envIntensity: 0.72
+    envIntensity: 0.66
   },
   {
     t: 12.0,
     sky: 0x7ec0f2,
     zenith: 0x246cc2,
     fog: 0x7ec0f2,
-    fogNear: 76,
-    fogFar: 275,
-    sunIntensity: 1.45,
-    sunColor: 0xfffaf0,
+    fogNear: 50,
+    fogFar: 108,
+    sunIntensity: 2.15,
+    sunColor: 0xfffcf2,
     moonIntensity: 0.0,
     moonColor: 0x92b2de,
     ambientColor: 0xddeeff,
-    ambientIntensity: 0.54,
+    ambientIntensity: 0.40,
     hemiSky: 0xffffff,
     hemiGround: 0x4c5e48,
-    hemiIntensity: 0.56,
+    hemiIntensity: 0.50,
     nightFactor: 0.0,
     starOpacity: 0.0,
     cloudColor: 0xffffff,
-    envIntensity: 0.78
+    envIntensity: 0.72
   },
   {
     t: 16.0,
     sky: 0x8ec5ea,
     zenith: 0x3174bd,
     fog: 0x8ec5ea,
-    fogNear: 74,
-    fogFar: 270,
-    sunIntensity: 1.38,
-    sunColor: 0xffe6b8,
+    fogNear: 48,
+    fogFar: 105,
+    sunIntensity: 1.80,
+    sunColor: 0xffd79e,
     moonIntensity: 0.0,
     moonColor: 0x92b2de,
     ambientColor: 0xd8d3c4,
-    ambientIntensity: 0.56,
+    ambientIntensity: 0.42,
     hemiSky: 0xf5ebd5,
     hemiGround: 0x4c463a,
-    hemiIntensity: 0.54,
+    hemiIntensity: 0.48,
     nightFactor: 0.0,
     starOpacity: 0.0,
     cloudColor: 0xfff6ea,
-    envIntensity: 0.72
+    envIntensity: 0.64
   },
   {
     t: 17.5,
     sky: 0xf4844a,
     zenith: 0x3b4880,
     fog: 0xec7e46,
-    fogNear: 68,
-    fogFar: 255,
-    sunIntensity: 1.28,
-    sunColor: 0xff813a,
+    fogNear: 44,
+    fogFar: 98,
+    sunIntensity: 1.65,
+    sunColor: 0xff702e,
     moonIntensity: 0.10,
     moonColor: 0x92b2de,
     ambientColor: 0x865644,
-    ambientIntensity: 0.66,
+    ambientIntensity: 0.48,
     hemiSky: 0xa45e42,
     hemiGround: 0x362822,
-    hemiIntensity: 0.60,
+    hemiIntensity: 0.50,
     nightFactor: 0.1,
     starOpacity: 0.0,
     cloudColor: 0xffb38a,
-    envIntensity: 0.62
+    envIntensity: 0.55
   },
   {
     t: 18.8,
     sky: 0x6c3866,
     zenith: 0x1d1d42,
     fog: 0x62335f,
-    fogNear: 60,
-    fogFar: 238,
-    sunIntensity: 0.42,
-    sunColor: 0xd85656,
+    fogNear: 40,
+    fogFar: 92,
+    sunIntensity: 0.62,
+    sunColor: 0xe05248,
     moonIntensity: 0.38,
     moonColor: 0x92b2de,
     ambientColor: 0x45354e,
-    ambientIntensity: 0.48,
+    ambientIntensity: 0.42,
     hemiSky: 0x523e68,
     hemiGround: 0x201e2c,
-    hemiIntensity: 0.50,
+    hemiIntensity: 0.44,
     nightFactor: 0.52,
     starOpacity: 0.38,
     cloudColor: 0x7b5678,
-    envIntensity: 0.42
+    envIntensity: 0.38
   },
   {
     t: 20.0,
     sky: 0x18233a,
     zenith: 0x090f1f,
     fog: 0x18233a,
-    fogNear: 56,
-    fogFar: 225,
+    fogNear: 38,
+    fogFar: 90,
     sunIntensity: 0.05,
     sunColor: 0x994444,
     moonIntensity: 0.68,
@@ -239,8 +240,8 @@ const TIME_KEYFRAMES = [
     sky: 0x0f172a,
     zenith: 0x050914,
     fog: 0x111a2e,
-    fogNear: 55,
-    fogFar: 225,
+    fogNear: 38,
+    fogFar: 88,
     sunIntensity: 0.0,
     sunColor: 0xffaa66,
     moonIntensity: 0.72,
@@ -355,6 +356,18 @@ function getBiomeBaseElevation(biome, gx, gy) {
       return 1.24 + Math.cos(gx * 0.25 + gy * 0.21) * 0.18;
     case BIOMES.MOUNTAIN:
       return 2.75 + Math.sin(gx * 0.42) * Math.cos(gy * 0.42) * 1.25;
+    case BIOMES.DESERT:
+      return 0.64 + Math.sin(gx * 0.16 + gy * 0.11) * 0.24;
+    case BIOMES.SAVANNA:
+      return 0.82 + Math.sin(gx * 0.18 + gy * 0.22) * 0.12;
+    case BIOMES.SWAMP:
+      return 0.26 + Math.sin(gx * 0.35 + gy * 0.38) * 0.08;
+    case BIOMES.AUTUMN_FOREST:
+      return 1.28 + Math.cos(gx * 0.24 + gy * 0.20) * 0.19;
+    case BIOMES.SNOW:
+      return 1.45 + Math.sin(gx * 0.20 + gy * 0.26) * 0.25;
+    case BIOMES.VOLCANIC:
+      return 2.25 + Math.abs(Math.sin(gx * 0.38) * Math.cos(gy * 0.34)) * 1.15;
     default:
       return 0.4;
   }
@@ -368,6 +381,12 @@ function getBiomeBaseColorHex(biome) {
     case BIOMES.GRASS: return 0x4ca346;
     case BIOMES.FOREST: return 0x2d6829;
     case BIOMES.MOUNTAIN: return 0x737e8a;
+    case BIOMES.DESERT: return 0xdb9d54;
+    case BIOMES.SAVANNA: return 0xa29d3a;
+    case BIOMES.SWAMP: return 0x34543a;
+    case BIOMES.AUTUMN_FOREST: return 0x7d5a2b;
+    case BIOMES.SNOW: return 0xeaf4fc;
+    case BIOMES.VOLCANIC: return 0x2d2630;
     default: return 0x3b8a3f;
   }
 }
@@ -395,7 +414,7 @@ export class Renderer3D {
     // シーン
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x8bc8f5);
-    this.scene.fog = new THREE.Fog(0x8bc8f5, 74, 270);
+    this.scene.fog = new THREE.Fog(0x8bc8f5, 48, 105);
 
     // レンダラー
     this.renderer = new THREE.WebGLRenderer({
@@ -403,7 +422,7 @@ export class Renderer3D {
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -460,6 +479,9 @@ export class Renderer3D {
     this.animalMeshes = new Map();
     this.enemyMeshes = new Map();
     this.droppedItemMeshes = new Map();
+    this._syncEpoch = 0;
+    this.maxCachedResources = 750;
+    this._raycastCandidates = [];
 
     // 3D パーティクル・環境粒子・ポップアップ
     this.initParticleAndPopupSystems();
@@ -544,19 +566,19 @@ export class Renderer3D {
     // 主太陽光 (DirectionalLight + ソフトシャドウ)
     this.sunLight = new THREE.DirectionalLight(0xfffaed, 1.4);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    const shadowSize = this.isSoftwareGl ? 1024 : 2048;
+    const shadowSize = 1024;
     this.sunLight.shadow.mapSize.width = shadowSize;
     this.sunLight.shadow.mapSize.height = shadowSize;
     this.sunLight.shadow.camera.near = 0.5;
-    this.sunLight.shadow.camera.far = 175;
-    const d = 42;
+    this.sunLight.shadow.camera.far = 145;
+    const d = 32;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.025;
-    this.sunLight.shadow.radius = 2.5;
+    this.sunLight.shadow.radius = 2;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -613,8 +635,8 @@ export class Renderer3D {
           float horizonMix = pow(1.0 - h, 2.15);
           vec3 col = mix(uZenithColor, uHorizonColor, horizonMix);
           float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-          col += uSunColor * pow(sunDot, 10.0) * 0.28 * uSunGlow;
-          col += uSunColor * pow(sunDot, 56.0) * 0.55 * uSunGlow;
+          col += uSunColor * pow(sunDot, 8.0) * 0.38 * uSunGlow;
+          col += uSunColor * pow(sunDot, 48.0) * 0.72 * uSunGlow;
           gl_FragColor = vec4(col, 1.0);
         }
       `
@@ -628,11 +650,11 @@ export class Renderer3D {
     this.sunMat = new THREE.MeshBasicMaterial({ color: 0xfff6dd, depthWrite: false, fog: false });
     this.sunGroup.add(new THREE.Mesh(sunGeom, this.sunMat));
 
-    const sunHaloGeom = new THREE.RingGeometry(6.8, 15.0, 32);
+    const sunHaloGeom = new THREE.RingGeometry(6.8, 16.5, 32);
     this.sunHaloMat = new THREE.MeshBasicMaterial({
       color: 0xffaa44,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.58,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false
@@ -856,8 +878,8 @@ export class Renderer3D {
     this.currentWorld = world;
     const w = world.width;
     const h = world.height;
-    const segsX = (w - 1) * 2;
-    const segsZ = (h - 1) * 2;
+    const segsX = Math.min(160, w);
+    const segsZ = Math.min(160, h);
     this.terrainSegsX = segsX;
     this.terrainSegsZ = segsZ;
     this.terrainWidth = w;
@@ -1027,20 +1049,18 @@ export class Renderer3D {
     };
 
     // シェーダー強化済み立体海面（波うねり＋浅瀬ターコイズ＋沿岸白波）
-    const oceanSegs = this.isSoftwareGl ? 48 : 96;
+    const oceanSegs = this.isSoftwareGl ? 32 : 56;
     const oceanGeom = new THREE.PlaneGeometry(w * 3.5, h * 3.5, oceanSegs, oceanSegs);
     oceanGeom.rotateX(-Math.PI / 2);
-    const oceanMat = new THREE.MeshPhysicalMaterial({
+    const oceanMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       normalMap: waterNormalTex,
       normalScale: new THREE.Vector2(0.45, 0.45),
       transparent: true,
-      opacity: 0.87,
-      roughness: 0.14,
-      metalness: 0.12,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.1,
-      envMapIntensity: 1.35
+      opacity: 0.88,
+      roughness: 0.16,
+      metalness: 0.18,
+      envMapIntensity: 1.25
     });
 
     oceanMat.onBeforeCompile = (shader) => {
@@ -1115,25 +1135,40 @@ export class Renderer3D {
     const pebbleColors = [];
 
     const flowerPalette = [0xfef08a, 0xfda4af, 0x93c5fd, 0xfde047, 0xf5f3ff];
-    const maxGrass = this.isSoftwareGl ? 1000 : 2200;
-    const maxFlowers = this.isSoftwareGl ? 180 : 400;
-    const maxPebbles = this.isSoftwareGl ? 220 : 480;
+    const autumnFlowerPalette = [0xfbbf24, 0xf97316, 0xef4444, 0xfef08a];
+    const maxGrass = this.isSoftwareGl ? 1000 : 2400;
+    const maxFlowers = this.isSoftwareGl ? 200 : 480;
+    const maxPebbles = this.isSoftwareGl ? 240 : 600;
+    const isLargeMap = (w * h) > 12000;
+    const grassThreshold = isLargeMap ? 0.72 : 0.42;
+    const flowerThreshold = isLargeMap ? 0.93 : 0.78;
+    const pebbleThreshold = isLargeMap ? 0.88 : 0.60;
 
     for (let ty = 1; ty < h - 1; ty++) {
       for (let tx = 1; tx < w - 1; tx++) {
         const biome = world.tiles[ty * w + tx];
-        if (biome === BIOMES.GRASS || biome === BIOMES.FOREST) {
-          const tuftsHere = biome === BIOMES.FOREST ? 2 : 3;
+        const isGrassyBiome = (
+          biome === BIOMES.GRASS ||
+          biome === BIOMES.FOREST ||
+          biome === BIOMES.SAVANNA ||
+          biome === BIOMES.AUTUMN_FOREST ||
+          biome === BIOMES.SWAMP ||
+          biome === BIOMES.DESERT
+        );
+
+        if (isGrassyBiome) {
+          const tuftsHere = biome === BIOMES.DESERT ? 1 : (biome === BIOMES.FOREST || biome === BIOMES.AUTUMN_FOREST ? 2 : 3);
+          const localThreshold = biome === BIOMES.DESERT ? 0.93 : grassThreshold;
           for (let k = 0; k < tuftsHere; k++) {
             if (grassMatrices.length >= maxGrass) break;
             const r1 = hash2D(tx * 13 + k, ty * 17);
-            if (r1 < 0.38) continue;
+            if (r1 < localThreshold) continue;
             const wx2 = (tx + 0.15 + hash2D(tx + k * 3, ty * 7) * 0.7) * TILE_SIZE;
             const wy2 = (ty + 0.15 + hash2D(tx * 5, ty + k * 11) * 0.7) * TILE_SIZE;
             const x3 = wx2 * WORLD_SCALE;
             const z3 = wy2 * WORLD_SCALE;
             const y3 = this.getTerrainHeight(wx2, wy2, world);
-            if (y3 < 0.35) continue;
+            if (y3 < 0.18) continue;
 
             _tmpVec3.set(x3, y3 - 0.02, z3);
             _tmpQuat.setFromAxisAngle(_tmpVec3C.set(0, 1, 0), hash2D(tx + k, ty * 19) * Math.PI * 2);
@@ -1142,28 +1177,49 @@ export class Renderer3D {
             const mat = new THREE.Matrix4().compose(_tmpVec3, _tmpQuat, _tmpScale);
             grassMatrices.push(mat);
 
-            const col = new THREE.Color(biome === BIOMES.FOREST ? 0x2f7d32 : 0x52b043);
-            col.offsetHSL((r1 - 0.5) * 0.04, 0, (hash2D(tx * 7, ty + k) - 0.5) * 0.12);
+            let grassHex = 0x52b043;
+            if (biome === BIOMES.FOREST) grassHex = 0x2f7d32;
+            else if (biome === BIOMES.SAVANNA) grassHex = 0xb7a63e;
+            else if (biome === BIOMES.AUTUMN_FOREST) grassHex = 0xb86624;
+            else if (biome === BIOMES.SWAMP) grassHex = 0x36643a;
+            else if (biome === BIOMES.DESERT) grassHex = 0x9c8b44;
+
+            const col = new THREE.Color(grassHex);
+            col.offsetHSL((r1 - 0.5) * 0.05, 0, (hash2D(tx * 7, ty + k) - 0.5) * 0.14);
             grassColors.push(col);
           }
 
           // 野花
-          if (flowerMatrices.length < maxFlowers && hash2D(tx * 31, ty * 41) > 0.76) {
+          if (
+            (biome === BIOMES.GRASS || biome === BIOMES.FOREST || biome === BIOMES.AUTUMN_FOREST || biome === BIOMES.SAVANNA) &&
+            flowerMatrices.length < maxFlowers &&
+            hash2D(tx * 31, ty * 41) > flowerThreshold
+          ) {
             const wx2 = (tx + 0.2 + hash2D(tx * 2, ty * 9) * 0.6) * TILE_SIZE;
             const wy2 = (ty + 0.2 + hash2D(tx * 9, ty * 2) * 0.6) * TILE_SIZE;
             const y3 = this.getTerrainHeight(wx2, wy2, world);
-            if (y3 >= 0.45) {
+            if (y3 >= 0.42) {
               _tmpVec3.set(wx2 * WORLD_SCALE, y3 - 0.01, wy2 * WORLD_SCALE);
               _tmpQuat.setFromAxisAngle(_tmpVec3C.set(0, 1, 0), hash2D(tx, ty) * Math.PI * 2);
               const s = 0.8 + hash2D(tx * 3, ty * 5) * 0.45;
               _tmpScale.set(s, s, s);
               flowerMatrices.push(new THREE.Matrix4().compose(_tmpVec3, _tmpQuat, _tmpScale));
-              const fHex = flowerPalette[Math.floor(hash2D(tx * 11, ty * 13) * flowerPalette.length)];
+              const pal = biome === BIOMES.AUTUMN_FOREST ? autumnFlowerPalette : flowerPalette;
+              const fHex = pal[Math.floor(hash2D(tx * 11, ty * 13) * pal.length)];
               flowerColors.push(new THREE.Color(fHex));
             }
           }
-        } else if ((biome === BIOMES.SAND || biome === BIOMES.MOUNTAIN) && pebbleMatrices.length < maxPebbles) {
-          if (hash2D(tx * 29, ty * 37) > 0.58) {
+        }
+
+        const isPebbleBiome = (
+          biome === BIOMES.SAND ||
+          biome === BIOMES.MOUNTAIN ||
+          biome === BIOMES.DESERT ||
+          biome === BIOMES.SNOW ||
+          biome === BIOMES.VOLCANIC
+        );
+        if (isPebbleBiome && pebbleMatrices.length < maxPebbles) {
+          if (hash2D(tx * 29, ty * 37) > pebbleThreshold) {
             const wx2 = (tx + 0.2 + hash2D(tx * 4, ty * 11) * 0.6) * TILE_SIZE;
             const wy2 = (ty + 0.2 + hash2D(tx * 11, ty * 4) * 0.6) * TILE_SIZE;
             const y3 = this.getTerrainHeight(wx2, wy2, world);
@@ -1173,7 +1229,14 @@ export class Renderer3D {
               const s = 0.65 + hash2D(tx * 17, ty * 19) * 0.9;
               _tmpScale.set(s, s * 0.55, s * 0.85);
               pebbleMatrices.push(new THREE.Matrix4().compose(_tmpVec3, _tmpQuat, _tmpScale));
-              const col = new THREE.Color(biome === BIOMES.SAND ? 0xa8a29e : 0x64748b);
+
+              let pebbleHex = 0x64748b;
+              if (biome === BIOMES.SAND) pebbleHex = 0xa8a29e;
+              else if (biome === BIOMES.DESERT) pebbleHex = 0xc29a68;
+              else if (biome === BIOMES.SNOW) pebbleHex = 0xcbd5e1;
+              else if (biome === BIOMES.VOLCANIC) pebbleHex = 0x3f3640;
+
+              const col = new THREE.Color(pebbleHex);
               col.offsetHSL(0, 0, (hash2D(tx, ty) - 0.5) * 0.16);
               pebbleColors.push(col);
             }
@@ -1223,7 +1286,7 @@ export class Renderer3D {
       if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
       grassInst.computeBoundingSphere();
       grassInst.frustumCulled = false;
-      grassInst.receiveShadow = true;
+      grassInst.receiveShadow = false;
       this.scene.add(grassInst);
       this.natureMeshes.push(grassInst);
     }
@@ -1271,7 +1334,7 @@ export class Renderer3D {
       if (pebInst.instanceColor) pebInst.instanceColor.needsUpdate = true;
       pebInst.computeBoundingSphere();
       pebInst.frustumCulled = false;
-      pebInst.receiveShadow = true;
+      pebInst.receiveShadow = false;
       this.scene.add(pebInst);
       this.natureMeshes.push(pebInst);
     }
@@ -1395,6 +1458,12 @@ export class Renderer3D {
       case BIOMES.GRASS: return 0.85;
       case BIOMES.FOREST: return 1.25;
       case BIOMES.MOUNTAIN: return 2.8;
+      case BIOMES.DESERT: return 0.65;
+      case BIOMES.SAVANNA: return 0.82;
+      case BIOMES.SWAMP: return 0.26;
+      case BIOMES.AUTUMN_FOREST: return 1.28;
+      case BIOMES.SNOW: return 1.45;
+      case BIOMES.VOLCANIC: return 2.3;
       default: return 0.5;
     }
   }
@@ -1466,19 +1535,19 @@ export class Renderer3D {
     }
 
     // 主太陽光
-    this.sunLight.position.set(pX + sunX * 0.6, Math.max(4.0, sunY * 0.6), pZ + sunZ * 0.6);
+    this.sunLight.position.set(pX + sunX * 0.6, Math.max(8.0, sunY * 0.6), pZ + sunZ * 0.6);
     this.sunLight.target.position.set(pX, 0, pZ);
     this.sunLight.target.updateMatrixWorld();
     this.sunLight.color.copy(cfg.sunColor);
     this.sunLight.intensity = cfg.sunIntensity;
-    this.sunLight.castShadow = (!this.isSoftwareGl && sunY > 4.0 && cfg.sunIntensity > 0.15);
+    this.sunLight.castShadow = (!this.isSoftwareGl && sunY > -2.0 && cfg.sunIntensity > 0.15);
 
     // 逆光側のクール・リム／フィルライト
     if (this.fillLight) {
       this.fillLight.position.set(pX - sunX * 0.45, 22, pZ - sunZ * 0.45);
       this.fillLight.target.position.set(pX, 0, pZ);
       this.fillLight.target.updateMatrixWorld();
-      this.fillLight.intensity = 0.26 * (1 - cfg.nightFactor * 0.5);
+      this.fillLight.intensity = 0.18 * (1 - cfg.nightFactor * 0.45);
     }
 
     // 月光
@@ -1678,51 +1747,70 @@ export class Renderer3D {
     }
   }
 
-  // 自然リソースの 3D メッシュ同期（風揺れ・木冠アニメーション付き）
-  syncResources(resources, world, dt) {
+  // 自然リソースの 3D メッシュ同期（プレイヤー周囲のみ距離ストリーミング＋近距離風揺れ）
+  syncResources(resources, world, dt, player = null) {
     this.currentWorld = world;
-    const currentIds = new Set(resources.map(r => r.id));
+    const epoch = ++this._syncEpoch;
 
-    for (const [id, mesh] of this.resourceMeshes.entries()) {
-      if (!currentIds.has(id)) {
-        this.scene.remove(mesh);
-        this.resourceMeshes.delete(id);
-      }
-    }
+    const centerX = player ? player.x : (this.player3D.root.position.x / WORLD_SCALE);
+    const centerY = player ? player.y : (this.player3D.root.position.z / WORLD_SCALE);
 
-    const wind = world.windTime || performance.now() * 0.0015;
+    const ENTER_DIST_SQ = 1600 * 1600; // 約61.5 3Dユニット（フォグ境界に一致）
+    const SWAY_DIST_SQ = 950 * 950;   // 約36.5 3Dユニット
+    const DESTROY_CHECK_DIST_SQ = 1520 * 1520;
 
-    for (const res of resources) {
+    const useSpatial = Boolean(world && world.getNearbyResources && resources === world.resources);
+    const list = useSpatial ? world.getNearbyResources(centerX, centerY, 1750) : resources;
+
+    const now = performance.now();
+    const wind = (world && world.windTime) || now * 0.0015;
+
+    for (let i = 0; i < list.length; i++) {
+      const res = list[i];
+      if (!res || res.hp <= 0) continue;
+
+      const dx = res.x - centerX;
+      const dy = res.y - centerY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq > ENTER_DIST_SQ) continue;
+
       let mesh = this.resourceMeshes.get(res.id);
       if (!mesh) {
         if (res.type === 'tree') {
-          mesh = createTreeModel(res.seed);
+          mesh = createTreeModel(res.seed, res.variant || 'normal');
         } else if (res.type === 'rock' || res.type === 'iron_rock') {
-          mesh = createRockModel(res.type, res.seed);
+          mesh = createRockModel(res.type, res.seed, res.variant || 'normal');
+        } else if (res.type === 'cactus') {
+          mesh = createCactusModel(res.seed);
         } else if (res.type === 'berry_bush') {
           mesh = createBushModel(res.hasBerries);
         } else if (res.type && res.type.startsWith('wild_')) {
           mesh = createWildCropModel(res.type, res.seed);
         }
+        if (!mesh) continue;
 
         const rx = res.x * WORLD_SCALE;
         const rz = res.y * WORLD_SCALE;
         const ry = this.getTerrainHeight(res.x, res.y, world);
         mesh.position.set(rx, ry, rz);
-        Object.assign(mesh.userData, { id: res.id, type: res.type, entity: res });
-
-        this.scene.add(mesh);
+        Object.assign(mesh.userData, { id: res.id, type: res.type, entity: res, _inScene: false });
         this.resourceMeshes.set(res.id, mesh);
       }
 
+      mesh.userData._syncEpoch = epoch;
+      if (!mesh.userData._inScene) {
+        this.scene.add(mesh);
+        mesh.userData._inScene = true;
+      }
+
       if (res.shake > 0) {
-        mesh.rotation.z = Math.sin(performance.now() * 0.05) * 0.15;
-      } else {
+        mesh.rotation.z = Math.sin(now * 0.05) * 0.15;
+      } else if (mesh.rotation.z !== 0) {
         mesh.rotation.z = 0;
       }
 
-      // 木の葉冠の自然な風揺れ
-      if (res.type === 'tree' && mesh.userData.canopyGroup) {
+      // 木の葉冠の自然な風揺れ（近距離のみ計算）
+      if (distSq < SWAY_DIST_SQ && res.type === 'tree' && mesh.userData.canopyGroup) {
         const swayPhase = wind * 1.4 + (res.swayOffset || res.seed || res.x * 0.05);
         mesh.userData.canopyGroup.rotation.z = Math.sin(swayPhase) * 0.045;
         mesh.userData.canopyGroup.rotation.x = Math.cos(swayPhase * 0.75) * 0.03;
@@ -1732,25 +1820,50 @@ export class Renderer3D {
         mesh.berriesGroup.visible = res.hasBerries;
       }
     }
-  }
 
-  // 建築物の 3D メッシュ同期
-  syncBuildings(buildings, world, dt) {
-    for (let i = 0; i < buildings.length; i++) {
-      const b = buildings[i];
-      b._uniqueId = b._uniqueId || `b_${b.type}_${b.x}_${b.y}`;
-    }
-
-    const currentKeys = new Set(buildings.map(b => b._uniqueId));
-
-    for (const [key, mesh] of this.buildingMeshes.entries()) {
-      if (!currentKeys.has(key)) {
+    // 範囲外メッシュをシーンから切り離し（破壊済み・超過キャッシュは破棄）
+    for (const [id, mesh] of this.resourceMeshes.entries()) {
+      if (mesh.userData._syncEpoch === epoch) continue;
+      if (mesh.userData._inScene) {
         this.scene.remove(mesh);
-        this.buildingMeshes.delete(key);
+        mesh.userData._inScene = false;
+      }
+      const ent = mesh.userData.entity;
+      if (!ent || ent.hp <= 0) {
+        this.resourceMeshes.delete(id);
+        continue;
+      }
+      const dx = ent.x - centerX;
+      const dy = ent.y - centerY;
+      if (dx * dx + dy * dy < DESTROY_CHECK_DIST_SQ) {
+        // 近傍クエリ範囲内なのに見つからない場合はワールドから削除されたリソース
+        this.resourceMeshes.delete(id);
       }
     }
 
-    for (const b of buildings) {
+    if (this.resourceMeshes.size > this.maxCachedResources) {
+      let excess = this.resourceMeshes.size - this.maxCachedResources;
+      for (const [id, mesh] of this.resourceMeshes.entries()) {
+        if (excess <= 0) break;
+        if (!mesh.userData._inScene) {
+          this.resourceMeshes.delete(id);
+          excess--;
+        }
+      }
+    }
+  }
+
+  // 建築物の 3D メッシュ同期（ゼロアロケーション＋遠方光源カリング）
+  syncBuildings(buildings, world, dt, player = null) {
+    const epoch = ++this._syncEpoch;
+    const now = performance.now();
+    const centerX = player ? player.x : (this.player3D.root.position.x / WORLD_SCALE);
+    const centerY = player ? player.y : (this.player3D.root.position.z / WORLD_SCALE);
+    const LIGHT_DIST_SQ = 950 * 950; // 約36.5 3Dユニット
+
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      b._uniqueId = b._uniqueId || `b_${b.type}_${b.x}_${b.y}`;
       let mesh = this.buildingMeshes.get(b._uniqueId);
       if (!mesh) {
         mesh = createBuildingModel(b.type);
@@ -1766,15 +1879,22 @@ export class Renderer3D {
       } else {
         mesh.rotation.y = b.rotation || 0;
       }
+      mesh.userData._syncEpoch = epoch;
 
       if (mesh.fireMesh) {
-        const pulse = Math.sin(performance.now() * 0.012 + b.x);
+        const pulse = Math.sin(now * 0.012 + b.x);
         mesh.fireMesh.scale.y = 0.85 + pulse * 0.25;
-        mesh.fireMesh.scale.x = 0.94 + Math.cos(performance.now() * 0.014 + b.y) * 0.1;
+        mesh.fireMesh.scale.x = 0.94 + Math.cos(now * 0.014 + b.y) * 0.1;
         mesh.fireMesh.scale.z = mesh.fireMesh.scale.x;
       }
       if (mesh.light) {
-        mesh.light.intensity = (b.type === 'campfire' ? 2.6 : 1.9) + Math.sin(performance.now() * 0.01 + b.y) * 0.45;
+        const dx = b.x - centerX;
+        const dy = b.y - centerY;
+        const nearLight = (dx * dx + dy * dy) < LIGHT_DIST_SQ;
+        mesh.light.visible = nearLight;
+        if (nearLight) {
+          mesh.light.intensity = (b.type === 'campfire' ? 2.6 : 1.9) + Math.sin(now * 0.01 + b.y) * 0.45;
+        }
       }
 
       if (b.type === 'door' && mesh.doorPivot) {
@@ -1792,23 +1912,23 @@ export class Renderer3D {
         updateFarmlandModel(mesh, b);
       }
     }
+
+    for (const [key, mesh] of this.buildingMeshes.entries()) {
+      if (mesh.userData._syncEpoch !== epoch) {
+        this.scene.remove(mesh);
+        this.buildingMeshes.delete(key);
+      }
+    }
   }
 
   // 動物の 3D メッシュ同期（シカの4足歩行＋ウサギの跳躍アニメーション）
   syncAnimals(animals, world, dt) {
+    const epoch = ++this._syncEpoch;
+    const now = performance.now();
+
     for (let i = 0; i < animals.length; i++) {
-      animals[i]._uniqueId = animals[i]._uniqueId || `a_${animals[i].type}_${i}_${animals[i].spawnTime || performance.now()}`;
-    }
-
-    const currentKeys = new Set(animals.map(a => a._uniqueId));
-    for (const [key, mesh] of this.animalMeshes.entries()) {
-      if (!currentKeys.has(key)) {
-        this.scene.remove(mesh);
-        this.animalMeshes.delete(key);
-      }
-    }
-
-    for (const a of animals) {
+      const a = animals[i];
+      a._uniqueId = a._uniqueId || `a_${a.type}_${i}_${a.spawnTime || now}`;
       let mesh = this.animalMeshes.get(a._uniqueId);
       if (!mesh) {
         mesh = createAnimalModel(a.type);
@@ -1816,6 +1936,7 @@ export class Renderer3D {
         this.scene.add(mesh);
         this.animalMeshes.set(a._uniqueId, mesh);
       }
+      mesh.userData._syncEpoch = epoch;
 
       const ax = a.x * WORLD_SCALE;
       const az = a.y * WORLD_SCALE;
@@ -1847,23 +1968,23 @@ export class Renderer3D {
         }
       }
     }
+
+    for (const [key, mesh] of this.animalMeshes.entries()) {
+      if (mesh.userData._syncEpoch !== epoch) {
+        this.scene.remove(mesh);
+        this.animalMeshes.delete(key);
+      }
+    }
   }
 
   // 敵モンスターの 3D メッシュ同期（四肢歩行・ゾンビ腕揺れ）
   syncEnemies(enemies, world, dt) {
+    const epoch = ++this._syncEpoch;
+    const now = performance.now();
+
     for (let i = 0; i < enemies.length; i++) {
-      enemies[i]._uniqueId = enemies[i]._uniqueId || `e_${enemies[i].type}_${i}_${enemies[i].spawnTime || performance.now()}`;
-    }
-
-    const currentKeys = new Set(enemies.map(e => e._uniqueId));
-    for (const [key, mesh] of this.enemyMeshes.entries()) {
-      if (!currentKeys.has(key)) {
-        this.scene.remove(mesh);
-        this.enemyMeshes.delete(key);
-      }
-    }
-
-    for (const e of enemies) {
+      const e = enemies[i];
+      e._uniqueId = e._uniqueId || `e_${e.type}_${i}_${e.spawnTime || now}`;
       let mesh = this.enemyMeshes.get(e._uniqueId);
       if (!mesh) {
         mesh = createEnemyModel(e.type);
@@ -1877,6 +1998,7 @@ export class Renderer3D {
         this.scene.add(mesh);
         this.enemyMeshes.set(e._uniqueId, mesh);
       }
+      mesh.userData._syncEpoch = epoch;
 
       const ex = e.x * WORLD_SCALE;
       const ez = e.y * WORLD_SCALE;
@@ -1911,7 +2033,7 @@ export class Renderer3D {
       }
 
       if (e.type === 'zombie' && mesh.userData.arms && mesh.userData.arms.length >= 2) {
-        const sway = Math.sin((mesh.userData.walkPhase || 0) * 0.8 + performance.now() * 0.002) * 0.14;
+        const sway = Math.sin((mesh.userData.walkPhase || 0) * 0.8 + now * 0.002) * 0.14;
         mesh.userData.arms[0].rotation.x = sway;
         mesh.userData.arms[1].rotation.x = -sway;
       }
@@ -1930,23 +2052,22 @@ export class Renderer3D {
         mesh.position.x = ex + (Math.random() - 0.5) * 0.2;
       }
     }
+
+    for (const [key, mesh] of this.enemyMeshes.entries()) {
+      if (mesh.userData._syncEpoch !== epoch) {
+        this.scene.remove(mesh);
+        this.enemyMeshes.delete(key);
+      }
+    }
   }
 
   // ドロップアイテムの 3D メッシュ同期
   syncDroppedItems(droppedItems, world, dt) {
+    const epoch = ++this._syncEpoch;
+
     for (let i = 0; i < droppedItems.length; i++) {
-      droppedItems[i]._uniqueId = droppedItems[i]._uniqueId || `drop_${droppedItems[i].itemId}_${i}_${droppedItems[i].x}`;
-    }
-
-    const currentKeys = new Set(droppedItems.map(d => d._uniqueId));
-    for (const [key, mesh] of this.droppedItemMeshes.entries()) {
-      if (!currentKeys.has(key)) {
-        this.scene.remove(mesh);
-        this.droppedItemMeshes.delete(key);
-      }
-    }
-
-    for (const d of droppedItems) {
+      const d = droppedItems[i];
+      d._uniqueId = d._uniqueId || `drop_${d.itemId}_${i}_${d.x}`;
       let mesh = this.droppedItemMeshes.get(d._uniqueId);
       if (!mesh) {
         mesh = createDroppedItemModel(d.itemId);
@@ -1954,12 +2075,20 @@ export class Renderer3D {
         this.scene.add(mesh);
         this.droppedItemMeshes.set(d._uniqueId, mesh);
       }
+      mesh.userData._syncEpoch = epoch;
 
       const dx = d.x * WORLD_SCALE;
       const dz = d.y * WORLD_SCALE;
       const dy = this.getTerrainHeight(d.x, d.y, world) + 0.45 + Math.sin(d.floatTimer) * 0.12;
       mesh.position.set(dx, dy, dz);
       mesh.rotation.y += dt * 2.5;
+    }
+
+    for (const [key, mesh] of this.droppedItemMeshes.entries()) {
+      if (mesh.userData._syncEpoch !== epoch) {
+        this.scene.remove(mesh);
+        this.droppedItemMeshes.delete(key);
+      }
     }
   }
 
@@ -2060,7 +2189,7 @@ export class Renderer3D {
     }
   }
 
-  // 3D レイキャスターによる地面・オブジェクトの交点判定
+  // 3D レイキャスターによる地面・オブジェクトの交点判定（近傍ターゲット絞り込み）
   updateRaycast(mouseX, mouseY) {
     this.mouse.x = (mouseX / window.innerWidth) * 2 - 1;
     this.mouse.y = -(mouseY / window.innerHeight) * 2 + 1;
@@ -2082,14 +2211,30 @@ export class Renderer3D {
       }
     }
 
-    const interactiveObjects = [
-      ...Array.from(this.resourceMeshes.values()),
-      ...Array.from(this.buildingMeshes.values()),
-      ...Array.from(this.enemyMeshes.values()),
-      ...Array.from(this.animalMeshes.values())
-    ];
+    const candidates = this._raycastCandidates;
+    candidates.length = 0;
 
-    const objIntersects = this.raycaster.intersectObjects(interactiveObjects, true);
+    const focusX = this.hasGroundIntersection ? this.groundIntersection.x : this.player3D.root.position.x;
+    const focusZ = this.hasGroundIntersection ? this.groundIntersection.z : this.player3D.root.position.z;
+    const maxDistSq = this.hasGroundIntersection ? 400 : 1225; // カーソル周辺20u / 非地面時は35u
+
+    const collectNearby = (map) => {
+      for (const mesh of map.values()) {
+        if (!mesh.visible || mesh.parent !== this.scene) continue;
+        const dx = mesh.position.x - focusX;
+        const dz = mesh.position.z - focusZ;
+        if (dx * dx + dz * dz <= maxDistSq) {
+          candidates.push(mesh);
+        }
+      }
+    };
+
+    collectNearby(this.resourceMeshes);
+    collectNearby(this.buildingMeshes);
+    collectNearby(this.enemyMeshes);
+    collectNearby(this.animalMeshes);
+
+    const objIntersects = candidates.length > 0 ? this.raycaster.intersectObjects(candidates, true) : [];
     if (objIntersects.length > 0) {
       let topObj = objIntersects[0].object;
       while (topObj.parent && !topObj.userData.entity && topObj.parent !== this.scene) {
