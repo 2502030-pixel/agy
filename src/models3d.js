@@ -1,62 +1,222 @@
 // Three.js スタイライズド・ローポリゴン 3D モデルファクトリー
 import * as THREE from './vendor/three.module.js';
 
-// マテリアルパレット
+// Procedural Texture Generators (Zero External Assets)
+function createCanvasTex(size, drawFn, { srgb = true, repeat = 1 } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  drawFn(ctx, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  if (repeat !== 1) tex.repeat.set(repeat, repeat);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createTerrainDetailTexture() {
+  return createCanvasTex(256, (ctx, s) => {
+    ctx.fillStyle = '#ebebeb';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4200; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const r = 1 + Math.random() * 2.5;
+      const v = 218 + Math.floor(Math.random() * 37);
+      ctx.fillStyle = `rgba(${v},${v},${v},0.42)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(205, 215, 200, 0.28)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 450; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (Math.random() - 0.5) * 4, y - 3 - Math.random() * 4);
+      ctx.stroke();
+    }
+  }, { srgb: true, repeat: 38 });
+}
+
+export function createTerrainBumpTexture() {
+  return createCanvasTex(256, (ctx, s) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 3600; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const v = 80 + Math.floor(Math.random() * 110);
+      ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+      ctx.fillRect(x, y, 2 + Math.random() * 3, 2 + Math.random() * 3);
+    }
+  }, { srgb: false, repeat: 38 });
+}
+
+export function createWaterNormalTexture() {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  const hAt = (u, v) => {
+    const a = u * Math.PI * 2;
+    const b = v * Math.PI * 2;
+    return (
+      Math.sin(a * 3 + b * 2) * 0.35 +
+      Math.cos(a * 5 - b * 4) * 0.25 +
+      Math.sin(a * 9 + b * 7) * 0.14 +
+      Math.cos(a * 13 - b * 11) * 0.08
+    );
+  };
+  const eps = 1 / size;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const dx = (hAt(u + eps, v) - hAt(u - eps, v)) * 2.2;
+      const dy = (hAt(u, v + eps) - hAt(u, v - eps)) * 2.2;
+      const nz = 1.0;
+      const len = Math.hypot(dx, dy, nz);
+      const idx = (y * size + x) * 4;
+      data[idx] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+      data[idx + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+      data[idx + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(22, 22);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const woodGrainTexture = createCanvasTex(128, (ctx, s) => {
+  ctx.fillStyle = '#ececec';
+  ctx.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 3) {
+    const shade = 205 + Math.floor(Math.sin(y * 0.28) * 18 + Math.random() * 18);
+    ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+    ctx.fillRect(0, y, s, 2 + Math.random() * 2);
+  }
+  ctx.fillStyle = 'rgba(130, 110, 90, 0.2)';
+  for (let i = 0; i < 40; i++) {
+    ctx.fillRect(Math.random() * s, Math.random() * s, 18 + Math.random() * 40, 1.5);
+  }
+}, { srgb: true, repeat: 1 });
+
+const stoneGrainTexture = createCanvasTex(128, (ctx, s) => {
+  ctx.fillStyle = '#e4e4e4';
+  ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 1600; i++) {
+    const v = 165 + Math.floor(Math.random() * 85);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.45)`;
+    ctx.fillRect(Math.random() * s, Math.random() * s, 2 + Math.random() * 3, 2 + Math.random() * 3);
+  }
+}, { srgb: true, repeat: 2 });
+
+const leafDappleTexture = createCanvasTex(128, (ctx, s) => {
+  ctx.fillStyle = '#ececec';
+  ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < 500; i++) {
+    const v = 195 + Math.floor(Math.random() * 60);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    ctx.beginPath();
+    ctx.arc(Math.random() * s, Math.random() * s, 3 + Math.random() * 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}, { srgb: true, repeat: 1 });
+
+const contactShadowTexture = createCanvasTex(128, (ctx, s) => {
+  const grad = ctx.createRadialGradient(s / 2, s / 2, s * 0.05, s / 2, s / 2, s * 0.48);
+  grad.addColorStop(0, 'rgba(6, 12, 22, 0.52)');
+  grad.addColorStop(0.55, 'rgba(6, 12, 22, 0.24)');
+  grad.addColorStop(1, 'rgba(6, 12, 22, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, s, s);
+}, { srgb: true });
+
+const contactShadowMaterial = new THREE.MeshBasicMaterial({
+  map: contactShadowTexture,
+  transparent: true,
+  depthWrite: false,
+  opacity: 0.72,
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2
+});
+
+export function createContactShadow(radius = 1.0, opacity = 0.7) {
+  const geom = new THREE.PlaneGeometry(radius * 2, radius * 2);
+  geom.rotateX(-Math.PI / 2);
+  const mat = opacity === 0.7 ? contactShadowMaterial : contactShadowMaterial.clone();
+  if (opacity !== 0.7) mat.opacity = opacity;
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.y = 0.03;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+// マテリアルパレット（PBR質感＋プロシージャルテクスチャ）
 export const materials = {
   // プレイヤー用マテリアル
-  skin: new THREE.MeshStandardMaterial({ color: 0xffd5b8, roughness: 0.65 }),
-  shirt: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.7 }),
-  shirtTrim: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 }),
-  pants: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }),
-  belt: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.7 }),
-  buckle: new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.25 }),
-  backpack: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 }),
-  backpackPocket: new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 }),
+  skin: new THREE.MeshStandardMaterial({ color: 0xffd5b8, roughness: 0.62 }),
+  shirt: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.72 }),
+  shirtTrim: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.65 }),
+  pants: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82 }),
+  belt: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.65 }),
+  buckle: new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2, envMapIntensity: 1.4 }),
+  backpack: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82 }),
+  backpackPocket: new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 }),
   hair: new THREE.MeshStandardMaterial({ color: 0x29180c, roughness: 0.85 }),
-  shoes: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }),
+  shoes: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88 }),
   eyeWhite: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   eyePupil: new THREE.MeshBasicMaterial({ color: 0x0f172a }),
 
   // 自然環境用マテリアル
-  trunk: new THREE.MeshStandardMaterial({ color: 0x543d2b, roughness: 0.9, flatShading: true }),
-  trunkDark: new THREE.MeshStandardMaterial({ color: 0x3e2c1e, roughness: 0.9, flatShading: true }),
-  leaves1: new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.6, flatShading: true }),
-  leaves2: new THREE.MeshStandardMaterial({ color: 0x43a047, roughness: 0.6, flatShading: true }),
-  leaves3: new THREE.MeshStandardMaterial({ color: 0x1b5e20, roughness: 0.65, flatShading: true }),
-  leavesYellow: new THREE.MeshStandardMaterial({ color: 0x7cb342, roughness: 0.6, flatShading: true }),
+  trunk: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x5c422f, roughness: 0.92, flatShading: true }),
+  trunkDark: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x3e2c1e, roughness: 0.94, flatShading: true }),
+  leaves1: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x2e7d32, roughness: 0.65, flatShading: true }),
+  leaves2: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x43a047, roughness: 0.62, flatShading: true }),
+  leaves3: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x1b5e20, roughness: 0.68, flatShading: true }),
+  leavesYellow: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x7cb342, roughness: 0.62, flatShading: true }),
 
-  rock: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, flatShading: true }),
-  rockDark: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, flatShading: true }),
-  ironRock: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.6, flatShading: true }),
-  ironVein: new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9, roughness: 0.2, emissive: 0x78350f, emissiveIntensity: 0.35 }),
+  rock: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x6b7c8e, roughness: 0.86, metalness: 0.05, flatShading: true }),
+  rockDark: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x475569, roughness: 0.9, metalness: 0.06, flatShading: true }),
+  ironRock: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x38465a, metalness: 0.45, roughness: 0.55, envMapIntensity: 1.2, flatShading: true }),
+  ironVein: new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.92, roughness: 0.16, emissive: 0x92400e, emissiveIntensity: 0.45, envMapIntensity: 1.5 }),
 
-  bushLeaves: new THREE.MeshStandardMaterial({ color: 0x388e3c, roughness: 0.65, flatShading: true }),
-  bushLeavesDark: new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.65, flatShading: true }),
-  berry: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3, metalness: 0.1 }),
+  bushLeaves: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x388e3c, roughness: 0.68, flatShading: true }),
+  bushLeavesDark: new THREE.MeshStandardMaterial({ map: leafDappleTexture, color: 0x2e7d32, roughness: 0.72, flatShading: true }),
+  berry: new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.22, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.15 }),
 
   // 建築・道具マテリアル
-  wood: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8, flatShading: true }),
-  woodPlank: new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.75, flatShading: true }),
-  woodLight: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75, flatShading: true }),
-  iron: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 }),
-  ironDark: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.85, roughness: 0.3 }),
-  gold: new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 }),
+  wood: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0x7c3b13, roughness: 0.82, flatShading: true }),
+  woodPlank: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0xa1421a, roughness: 0.72, flatShading: true }),
+  woodLight: new THREE.MeshStandardMaterial({ map: woodGrainTexture, color: 0xc26312, roughness: 0.7, flatShading: true }),
+  iron: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2, envMapIntensity: 1.5 }),
+  ironDark: new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.86, roughness: 0.28, envMapIntensity: 1.3 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.94, roughness: 0.18, envMapIntensity: 1.6 }),
   rope: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 }),
 
   // 農業・作物マテリアル
-  soilDry: new THREE.MeshStandardMaterial({ color: 0x7c502b, roughness: 0.95, flatShading: true }),
-  soilWet: new THREE.MeshStandardMaterial({ color: 0x241207, roughness: 0.18, metalness: 0.22, flatShading: true }),
-  waterFurrow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, roughness: 0.08, metalness: 0.35 }),
-  waterDroplet: new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.35, transparent: true, opacity: 0.88, roughness: 0.05 }),
+  soilDry: new THREE.MeshStandardMaterial({ map: stoneGrainTexture, color: 0x7c502b, roughness: 0.95, flatShading: true }),
+  soilWet: new THREE.MeshPhysicalMaterial({ map: stoneGrainTexture, color: 0x241207, roughness: 0.15, metalness: 0.12, clearcoat: 0.85, clearcoatRoughness: 0.12, flatShading: true }),
+  waterFurrow: new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.56, roughness: 0.06, metalness: 0.25, clearcoat: 1.0, envMapIntensity: 1.4 }),
+  waterDroplet: new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.4, transparent: true, opacity: 0.9, roughness: 0.04, clearcoat: 1.0 }),
   seedMound: new THREE.MeshStandardMaterial({ color: 0x3b2210, roughness: 0.92, flatShading: true }),
-  seedGrain: new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.5 }),
+  seedGrain: new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.45 }),
   sproutGreen: new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.55, flatShading: true }),
-  wheatGold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, flatShading: true }),
-  carrotOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5, flatShading: true }),
-  tomatoRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.1 }),
+  wheatGold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, flatShading: true }),
+  carrotOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.48, flatShading: true }),
+  tomatoRed: new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.25, clearcoat: 0.65 }),
   potatoFlower: new THREE.MeshStandardMaterial({ color: 0xfaf5ff, roughness: 0.5 }),
   potatoSoilTint: new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 }),
-  wateringCanBlue: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.4, metalness: 0.25 }),
+  wateringCanBlue: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35, metalness: 0.45, envMapIntensity: 1.2 }),
   bedMattress: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }),
   bedBlanket: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.78 }),
   bedBlanketTrim: new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 }),
@@ -67,25 +227,25 @@ export const materials = {
   charcoal: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.95, flatShading: true }),
 
   // 生物マテリアル
-  rabbitBody: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 }),
+  rabbitBody: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 }),
   rabbitEarInner: new THREE.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.8 }),
   rabbitNose: new THREE.MeshBasicMaterial({ color: 0xf43f5e }),
 
-  deerBody: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8, flatShading: true }),
+  deerBody: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78, flatShading: true }),
   deerBelly: new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 }),
-  deerHorn: new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.85, flatShading: true }),
+  deerHorn: new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.75, flatShading: true }),
   deerHoof: new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.9 }),
 
   wolfFur: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75, flatShading: true }),
   wolfBelly: new THREE.MeshStandardMaterial({ color: 0x78889e, roughness: 0.75, flatShading: true }),
   wolfMuzzle: new THREE.MeshStandardMaterial({ color: 0x243247, roughness: 0.8 }),
-  wolfEye: new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xff0000, emissiveIntensity: 2.5 }),
-  wolfFang: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }),
+  wolfEye: new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xff0000, emissiveIntensity: 2.8 }),
+  wolfFang: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 }),
 
-  zombieSkin: new THREE.MeshStandardMaterial({ color: 0x6bb814, roughness: 0.75, flatShading: true }),
-  zombieShirt: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.8, flatShading: true }),
+  zombieSkin: new THREE.MeshStandardMaterial({ color: 0x6bb814, roughness: 0.72, flatShading: true }),
+  zombieShirt: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.82, flatShading: true }),
   zombiePants: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, flatShading: true }),
-  zombieEye: new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 2.5 }),
+  zombieEye: new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 2.8 }),
 
   // 守護精霊（完全非表示・無効化）
   spiritCore: new THREE.MeshBasicMaterial({ visible: false }),
@@ -96,6 +256,7 @@ export const materials = {
 // プレイヤー 3D モデル
 export function createPlayerModel() {
   const root = new THREE.Group();
+  root.add(createContactShadow(0.75, 0.75));
 
   const bodyGroup = new THREE.Group();
   bodyGroup.position.y = 0;
@@ -459,7 +620,7 @@ export function createHeldToolMesh(itemId) {
     body.position.y = 0.18;
     body.castShadow = true;
     group.add(body);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.08, 8), materials.woodDark);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.08, 8), materials.trunkDark);
     neck.position.y = 0.38;
     group.add(neck);
   } else if (itemId === 'watering_can') {
@@ -486,6 +647,7 @@ export function createHeldToolMesh(itemId) {
 // 木の 3D モデル（バリエーション豊かで立体的なフォルム）
 export function createTreeModel(seed = 0) {
   const group = new THREE.Group();
+  group.add(createContactShadow(1.65, 0.65));
 
   const height = 3.6 + (seed % 0.3) * 3.2;
   const isPine = (seed * 10) % 2 > 1.0; // 針葉樹 or 広葉樹のバリエーション
@@ -509,6 +671,10 @@ export function createTreeModel(seed = 0) {
     group.add(rootMesh);
   }
 
+  const canopyGroup = new THREE.Group();
+  group.add(canopyGroup);
+  group.userData.canopyGroup = canopyGroup;
+
   const leafMat = (seed > 0.6) ? materials.leaves1 : (seed > 0.3 ? materials.leaves2 : materials.leaves3);
 
   if (isPine) {
@@ -522,7 +688,7 @@ export function createTreeModel(seed = 0) {
       cone.position.y = height * 0.5 + i * 1.1;
       cone.castShadow = true;
       cone.receiveShadow = true;
-      group.add(cone);
+      canopyGroup.add(cone);
     }
   } else {
     // 広葉樹（重なり合う多面体の葉冠クラスタ）
@@ -539,7 +705,7 @@ export function createTreeModel(seed = 0) {
       leaves.scale.set(1.15, 0.85, 1.15);
       leaves.castShadow = true;
       leaves.receiveShadow = true;
-      group.add(leaves);
+      canopyGroup.add(leaves);
     }
 
     // 周囲のサブリーフ
@@ -550,7 +716,7 @@ export function createTreeModel(seed = 0) {
       const a = (s / 3) * Math.PI * 2;
       subLeaf.position.set(Math.cos(a) * 1.2, height * 0.75, Math.sin(a) * 1.2);
       subLeaf.castShadow = true;
-      group.add(subLeaf);
+      canopyGroup.add(subLeaf);
     }
   }
 
@@ -560,6 +726,7 @@ export function createTreeModel(seed = 0) {
 // 岩・鉱石の 3D モデル
 export function createRockModel(type = 'rock', seed = 0) {
   const group = new THREE.Group();
+  group.add(createContactShadow(1.45, 0.65));
 
   const isIron = type === 'iron_rock';
   const size = 1.25 + (seed % 0.4);
@@ -617,6 +784,7 @@ export function createRockModel(type = 'rock', seed = 0) {
 // ベリーの茂み 3D モデル
 export function createBushModel(hasBerries = true) {
   const group = new THREE.Group();
+  group.add(createContactShadow(1.15, 0.55));
 
   // 中心低木
   const bushGeom = new THREE.DodecahedronGeometry(0.95, 1);
@@ -664,6 +832,9 @@ export function createBushModel(hasBerries = true) {
 // 建築物 3D モデル
 export function createBuildingModel(type) {
   const group = new THREE.Group();
+  if (type !== 'farmland') {
+    group.add(createContactShadow(type === 'bed' ? 1.25 : 1.05, 0.55));
+  }
 
   if (type === 'campfire') {
     // 焚き火
@@ -1226,10 +1397,11 @@ export function createWildCropModel(type, seed = 0) {
 // 動物 3D モデル（ウサギ・シカ）
 export function createAnimalModel(type) {
   const group = new THREE.Group();
+  group.add(createContactShadow(type === 'rabbit' ? 0.55 : 1.05, 0.6));
 
   if (type === 'rabbit') {
     // ウサギ
-    const bodyGeom = new THREE.SphereGeometry(0.36, 8, 8);
+    const bodyGeom = new THREE.SphereGeometry(0.36, 10, 8);
     bodyGeom.scale(1, 0.85, 1.25);
     const body = new THREE.Mesh(bodyGeom, materials.rabbitBody);
     body.position.y = 0.35;
@@ -1237,11 +1409,16 @@ export function createAnimalModel(type) {
     group.add(body);
 
     // 頭部
-    const headGeom = new THREE.SphereGeometry(0.22, 8, 8);
+    const headGeom = new THREE.SphereGeometry(0.22, 10, 8);
     const head = new THREE.Mesh(headGeom, materials.rabbitBody);
     head.position.set(0, 0.52, 0.35);
     head.castShadow = true;
     group.add(head);
+
+    // 鼻
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.038, 6, 6), materials.rabbitNose);
+    nose.position.set(0, 0.5, 0.56);
+    group.add(nose);
 
     // 耳
     const earGeom = new THREE.ConeGeometry(0.08, 0.45, 6);
@@ -1258,7 +1435,7 @@ export function createAnimalModel(type) {
     group.add(ear1, ear2);
 
     // つぶらな黒目
-    const eyeGeom = new THREE.SphereGeometry(0.035, 4, 4);
+    const eyeGeom = new THREE.SphereGeometry(0.035, 6, 6);
     const eye1 = new THREE.Mesh(eyeGeom, materials.eyePupil);
     eye1.position.set(-0.12, 0.55, 0.48);
     const eye2 = new THREE.Mesh(eyeGeom, materials.eyePupil);
@@ -1317,19 +1494,26 @@ export function createAnimalModel(type) {
     };
     group.add(createAntler(-1), createAntler(1));
 
-    // 4本足
+    // 4本足（歩行アニメーション対応ピボット）
+    const legs = [];
     const legGeom = new THREE.CylinderGeometry(0.08, 0.06, 0.85, 6);
-    const legPos = [[-0.25, 0.42, 0.5], [0.25, 0.42, 0.5], [-0.25, 0.42, -0.5], [0.25, 0.42, -0.5]];
+    legGeom.translate(0, -0.425, 0);
+    const legPos = [[-0.25, 0.84, 0.5], [0.25, 0.84, 0.5], [-0.25, 0.84, -0.5], [0.25, 0.84, -0.5]];
     for (const [lx, ly, lz] of legPos) {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(lx, ly, lz);
       const leg = new THREE.Mesh(legGeom, materials.deerBody);
-      leg.position.set(lx, ly, lz);
       leg.castShadow = true;
-      group.add(leg);
+      legPivot.add(leg);
 
       const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.14), materials.deerHoof);
-      hoof.position.set(lx, 0.05, lz);
-      group.add(hoof);
+      hoof.position.set(0, -0.79, 0);
+      legPivot.add(hoof);
+
+      group.add(legPivot);
+      legs.push(legPivot);
     }
+    group.userData.legs = legs;
   }
 
   return group;
@@ -1338,6 +1522,9 @@ export function createAnimalModel(type) {
 // 敵モンスター 3D モデル（オオカミ・ゾンビ）
 export function createEnemyModel(type) {
   const group = new THREE.Group();
+  group.add(createContactShadow(type === 'wolf' ? 1.0 : 0.78, 0.68));
+  let legs = [];
+  let arms = [];
 
   if (type === 'wolf') {
     // オオカミ（獰猛なフォルム、光る赤目、牙）
@@ -1399,14 +1586,18 @@ export function createEnemyModel(type) {
     tail.rotation.x = -Math.PI / 3;
     group.add(tail);
 
-    // 4本足
+    // 4本足（歩行アニメーション対応ピボット）
     const legGeom = new THREE.CylinderGeometry(0.09, 0.07, 0.78, 6);
-    const legPos = [[-0.24, 0.39, 0.45], [0.24, 0.39, 0.45], [-0.24, 0.39, -0.45], [0.24, 0.39, -0.45]];
+    legGeom.translate(0, -0.39, 0);
+    const legPos = [[-0.24, 0.78, 0.45], [0.24, 0.78, 0.45], [-0.24, 0.78, -0.45], [0.24, 0.78, -0.45]];
     for (const [lx, ly, lz] of legPos) {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(lx, ly, lz);
       const leg = new THREE.Mesh(legGeom, materials.wolfFur);
-      leg.position.set(lx, ly, lz);
       leg.castShadow = true;
-      group.add(leg);
+      legPivot.add(leg);
+      group.add(legPivot);
+      legs.push(legPivot);
     }
 
   } else if (type === 'zombie') {
@@ -1432,25 +1623,29 @@ export function createEnemyModel(type) {
     eye2.position.set(0.15, 1.9, 0.33);
     group.add(eye1, eye2);
 
-    // 前方に突き出した腕
+    // 前方に突き出した腕（スイングピボット）
     const armGeom = new THREE.BoxGeometry(0.22, 0.22, 0.85);
+    armGeom.translate(0, 0, 0.42);
     const leftArm = new THREE.Mesh(armGeom, materials.zombieSkin);
-    leftArm.position.set(-0.48, 1.45, 0.42);
+    leftArm.position.set(-0.48, 1.45, 0.05);
     leftArm.castShadow = true;
     const rightArm = new THREE.Mesh(armGeom, materials.zombieSkin);
-    rightArm.position.set(0.48, 1.45, 0.42);
+    rightArm.position.set(0.48, 1.45, 0.05);
     rightArm.castShadow = true;
     group.add(leftArm, rightArm);
+    arms = [leftArm, rightArm];
 
-    // 脚
+    // 脚（ピボット）
     const legGeom = new THREE.BoxGeometry(0.28, 0.8, 0.28);
+    legGeom.translate(0, -0.4, 0);
     const leftLeg = new THREE.Mesh(legGeom, materials.zombiePants);
-    leftLeg.position.set(-0.2, 0.4, 0);
+    leftLeg.position.set(-0.2, 0.8, 0);
     leftLeg.castShadow = true;
     const rightLeg = new THREE.Mesh(legGeom, materials.zombiePants);
-    rightLeg.position.set(0.2, 0.4, 0);
+    rightLeg.position.set(0.2, 0.8, 0);
     rightLeg.castShadow = true;
     group.add(leftLeg, rightLeg);
+    legs = [leftLeg, rightLeg];
   }
 
   // 敵の頭上HPバー（夜でもターゲットを確実に視認可能）
@@ -1478,7 +1673,9 @@ export function createEnemyModel(type) {
   group.userData = {
     type,
     hpBarFill,
-    hpBarGroup
+    hpBarGroup,
+    legs,
+    arms
   };
 
   return group;
@@ -1522,7 +1719,7 @@ export function createDroppedItemModel(itemId) {
     mat = materials.fire;
   } else if (itemId === 'seaweed') {
     geom = new THREE.BoxGeometry(0.3, 0.08, 0.35);
-    mat = materials.leafDark;
+    mat = materials.leaves3;
   } else if (itemId === 'wheat') {
     geom = new THREE.CylinderGeometry(0.12, 0.16, 0.55, 6);
     mat = materials.wheatGold;

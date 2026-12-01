@@ -2791,6 +2791,11 @@ class Game {
     // ドロップアイテムの同期
     this.renderer3d.syncDroppedItems(this.entities.droppedItems, this.world, dt);
 
+    // 3D パーティクル・環境光塵/ホタル・ポップアップテキストの同期
+    this.renderer3d.syncParticles(this.entities.particles, this.world);
+    this.renderer3d.updateAmbientParticles(this.world, this.player, dt);
+    this.renderer3d.syncPopups(this.entities.popups, this.world);
+
     // 建築物設置の3Dプレビュー
     const held = this.player.getHeldItem();
     const heldDef = held ? ITEMS[held.id] : null;

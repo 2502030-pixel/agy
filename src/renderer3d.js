@@ -1,4 +1,4 @@
-// Three.js 二人称（Second-Person）3D レンダリングエンジン
+// Three.js 二人称（Second-Person）3D レンダリングエンジン（高品質プロシージャル描画）
 import * as THREE from './vendor/three.module.js';
 import {
   createPlayerModel,
@@ -12,7 +12,10 @@ import {
   createEnemyModel,
   createDroppedItemModel,
   createFishingBobberModel,
-  createWildCropModel
+  createWildCropModel,
+  createTerrainDetailTexture,
+  createTerrainBumpTexture,
+  createWaterNormalTexture
 } from './models3d.js';
 import { TILE_SIZE, BIOMES } from './world.js';
 import { ITEMS } from './items.js';
@@ -23,206 +26,267 @@ export const WORLD_SCALE = 2.0 / TILE_SIZE; // 2Dピクセル座標から3Dユ�
 const TIME_KEYFRAMES = [
   {
     t: 0.0,
-    sky: 0x121b2d,
-    fog: 0x121b2d,
+    sky: 0x0f172a,
+    zenith: 0x050914,
+    fog: 0x111a2e,
     fogNear: 55,
-    fogFar: 220,
+    fogFar: 225,
     sunIntensity: 0.0,
     sunColor: 0xffaa66,
-    moonIntensity: 0.65,
-    moonColor: 0x92b2de,
+    moonIntensity: 0.72,
+    moonColor: 0x98b9e8,
     ambientColor: 0x324765,
-    ambientIntensity: 0.42,
+    ambientIntensity: 0.44,
     hemiSky: 0x3d5478,
     hemiGround: 0x182535,
-    hemiIntensity: 0.45,
+    hemiIntensity: 0.48,
     nightFactor: 1.0,
-    starOpacity: 0.95
+    starOpacity: 0.95,
+    cloudColor: 0x26354f,
+    envIntensity: 0.32
   },
   {
     t: 4.0,
     sky: 0x141e33,
+    zenith: 0x080d1a,
     fog: 0x141e33,
     fogNear: 55,
     fogFar: 225,
     sunIntensity: 0.0,
     sunColor: 0xff9944,
-    moonIntensity: 0.60,
-    moonColor: 0x92b2de,
+    moonIntensity: 0.65,
+    moonColor: 0x98b9e8,
     ambientColor: 0x324765,
-    ambientIntensity: 0.42,
+    ambientIntensity: 0.44,
     hemiSky: 0x3d5478,
     hemiGround: 0x182535,
-    hemiIntensity: 0.45,
+    hemiIntensity: 0.46,
     nightFactor: 1.0,
-    starOpacity: 0.90
+    starOpacity: 0.90,
+    cloudColor: 0x2c3c57,
+    envIntensity: 0.32
   },
   {
     t: 5.2,
-    sky: 0x382c48,
-    fog: 0x382c48,
+    sky: 0x4b3556,
+    zenith: 0x1d1c3d,
+    fog: 0x453252,
     fogNear: 58,
-    fogFar: 230,
-    sunIntensity: 0.15,
+    fogFar: 235,
+    sunIntensity: 0.22,
     sunColor: 0xff7e44,
     moonIntensity: 0.35,
     moonColor: 0x829fc4,
-    ambientColor: 0x483a52,
-    ambientIntensity: 0.48,
-    hemiSky: 0x4c3d5c,
-    hemiGround: 0x1f1d2b,
-    hemiIntensity: 0.48,
-    nightFactor: 0.7,
-    starOpacity: 0.50
+    ambientColor: 0x4e3e58,
+    ambientIntensity: 0.50,
+    hemiSky: 0x564468,
+    hemiGround: 0x221f2e,
+    hemiIntensity: 0.50,
+    nightFactor: 0.68,
+    starOpacity: 0.50,
+    cloudColor: 0x8f6b7f,
+    envIntensity: 0.42
   },
   {
     t: 6.2,
-    sky: 0xdf6e43,
-    fog: 0xdf6e43,
-    fogNear: 65,
-    fogFar: 245,
-    sunIntensity: 1.10,
-    sunColor: 0xffa45c,
+    sky: 0xf48b56,
+    zenith: 0x3c629c,
+    fog: 0xe68455,
+    fogNear: 68,
+    fogFar: 250,
+    sunIntensity: 1.18,
+    sunColor: 0xffae63,
     moonIntensity: 0.05,
     moonColor: 0x829fc4,
-    ambientColor: 0x7c5848,
+    ambientColor: 0x856050,
     ambientIntensity: 0.68,
-    hemiSky: 0x9c6852,
-    hemiGround: 0x382b24,
-    hemiIntensity: 0.62,
-    nightFactor: 0.1,
-    starOpacity: 0.0
+    hemiSky: 0xb5795e,
+    hemiGround: 0x3d2f27,
+    hemiIntensity: 0.64,
+    nightFactor: 0.08,
+    starOpacity: 0.0,
+    cloudColor: 0xffd2b3,
+    envIntensity: 0.65
   },
   {
     t: 7.5,
-    sky: 0x7ab6e8,
-    fog: 0x7ab6e8,
-    fogNear: 70,
-    fogFar: 260,
-    sunIntensity: 1.30,
-    sunColor: 0xfff0d8,
+    sky: 0x8bc8f5,
+    zenith: 0x2f79c9,
+    fog: 0x8bc8f5,
+    fogNear: 74,
+    fogFar: 270,
+    sunIntensity: 1.38,
+    sunColor: 0xfff2dc,
     moonIntensity: 0.0,
     moonColor: 0x92b2de,
-    ambientColor: 0xccdeef,
+    ambientColor: 0xd0e2f2,
     ambientIntensity: 0.52,
     hemiSky: 0xebf5ff,
     hemiGround: 0x485844,
-    hemiIntensity: 0.50,
+    hemiIntensity: 0.55,
     nightFactor: 0.0,
-    starOpacity: 0.0
+    starOpacity: 0.0,
+    cloudColor: 0xffffff,
+    envIntensity: 0.72
   },
   {
     t: 12.0,
-    sky: 0x68ade8,
-    fog: 0x68ade8,
-    fogNear: 70,
-    fogFar: 260,
-    sunIntensity: 1.35,
-    sunColor: 0xfffaed,
+    sky: 0x7ec0f2,
+    zenith: 0x246cc2,
+    fog: 0x7ec0f2,
+    fogNear: 76,
+    fogFar: 275,
+    sunIntensity: 1.45,
+    sunColor: 0xfffaf0,
     moonIntensity: 0.0,
     moonColor: 0x92b2de,
     ambientColor: 0xddeeff,
-    ambientIntensity: 0.55,
+    ambientIntensity: 0.54,
     hemiSky: 0xffffff,
     hemiGround: 0x4c5e48,
-    hemiIntensity: 0.50,
+    hemiIntensity: 0.56,
     nightFactor: 0.0,
-    starOpacity: 0.0
+    starOpacity: 0.0,
+    cloudColor: 0xffffff,
+    envIntensity: 0.78
   },
   {
     t: 16.0,
-    sky: 0x7ebae6,
-    fog: 0x7ebae6,
-    fogNear: 70,
-    fogFar: 260,
-    sunIntensity: 1.32,
+    sky: 0x8ec5ea,
+    zenith: 0x3174bd,
+    fog: 0x8ec5ea,
+    fogNear: 74,
+    fogFar: 270,
+    sunIntensity: 1.38,
     sunColor: 0xffe6b8,
     moonIntensity: 0.0,
     moonColor: 0x92b2de,
-    ambientColor: 0xd6d2c4,
+    ambientColor: 0xd8d3c4,
     ambientIntensity: 0.56,
     hemiSky: 0xf5ebd5,
     hemiGround: 0x4c463a,
-    hemiIntensity: 0.52,
+    hemiIntensity: 0.54,
     nightFactor: 0.0,
-    starOpacity: 0.0
+    starOpacity: 0.0,
+    cloudColor: 0xfff6ea,
+    envIntensity: 0.72
   },
   {
     t: 17.5,
-    sky: 0xee783e,
-    fog: 0xee783e,
-    fogNear: 66,
-    fogFar: 250,
-    sunIntensity: 1.25,
-    sunColor: 0xff7e38,
+    sky: 0xf4844a,
+    zenith: 0x3b4880,
+    fog: 0xec7e46,
+    fogNear: 68,
+    fogFar: 255,
+    sunIntensity: 1.28,
+    sunColor: 0xff813a,
     moonIntensity: 0.10,
     moonColor: 0x92b2de,
-    ambientColor: 0x825442,
-    ambientIntensity: 0.68,
-    hemiSky: 0x9a583e,
+    ambientColor: 0x865644,
+    ambientIntensity: 0.66,
+    hemiSky: 0xa45e42,
     hemiGround: 0x362822,
     hemiIntensity: 0.60,
     nightFactor: 0.1,
-    starOpacity: 0.0
+    starOpacity: 0.0,
+    cloudColor: 0xffb38a,
+    envIntensity: 0.62
   },
   {
     t: 18.8,
-    sky: 0x62335f,
+    sky: 0x6c3866,
+    zenith: 0x1d1d42,
     fog: 0x62335f,
     fogNear: 60,
-    fogFar: 235,
-    sunIntensity: 0.45,
+    fogFar: 238,
+    sunIntensity: 0.42,
     sunColor: 0xd85656,
-    moonIntensity: 0.35,
+    moonIntensity: 0.38,
     moonColor: 0x92b2de,
     ambientColor: 0x45354e,
     ambientIntensity: 0.48,
-    hemiSky: 0x4e3a62,
+    hemiSky: 0x523e68,
     hemiGround: 0x201e2c,
-    hemiIntensity: 0.48,
-    nightFactor: 0.5,
-    starOpacity: 0.35
+    hemiIntensity: 0.50,
+    nightFactor: 0.52,
+    starOpacity: 0.38,
+    cloudColor: 0x7b5678,
+    envIntensity: 0.42
   },
   {
     t: 20.0,
-    sky: 0x1a243a,
-    fog: 0x1a243a,
+    sky: 0x18233a,
+    zenith: 0x090f1f,
+    fog: 0x18233a,
     fogNear: 56,
-    fogFar: 222,
+    fogFar: 225,
     sunIntensity: 0.05,
     sunColor: 0x994444,
-    moonIntensity: 0.62,
-    moonColor: 0x92b2de,
+    moonIntensity: 0.68,
+    moonColor: 0x98b9e8,
     ambientColor: 0x324765,
-    ambientIntensity: 0.42,
+    ambientIntensity: 0.44,
     hemiSky: 0x3d5478,
     hemiGround: 0x182535,
-    hemiIntensity: 0.45,
+    hemiIntensity: 0.46,
     nightFactor: 0.95,
-    starOpacity: 0.85
+    starOpacity: 0.85,
+    cloudColor: 0x2b3954,
+    envIntensity: 0.34
   },
   {
     t: 24.0,
-    sky: 0x121b2d,
-    fog: 0x121b2d,
+    sky: 0x0f172a,
+    zenith: 0x050914,
+    fog: 0x111a2e,
     fogNear: 55,
-    fogFar: 220,
+    fogFar: 225,
     sunIntensity: 0.0,
     sunColor: 0xffaa66,
-    moonIntensity: 0.65,
-    moonColor: 0x92b2de,
+    moonIntensity: 0.72,
+    moonColor: 0x98b9e8,
     ambientColor: 0x324765,
-    ambientIntensity: 0.42,
+    ambientIntensity: 0.44,
     hemiSky: 0x3d5478,
     hemiGround: 0x182535,
-    hemiIntensity: 0.45,
+    hemiIntensity: 0.48,
     nightFactor: 1.0,
-    starOpacity: 0.95
+    starOpacity: 0.95,
+    cloudColor: 0x26354f,
+    envIntensity: 0.32
   }
 ];
 
 const _tmpColorA = new THREE.Color();
 const _tmpColorB = new THREE.Color();
+const _tmpVec3 = new THREE.Vector3();
+const _tmpVec3B = new THREE.Vector3();
+const _tmpVec3C = new THREE.Vector3();
+const _tmpQuat = new THREE.Quaternion();
+const _tmpScale = new THREE.Vector3();
+const _tmpMat4 = new THREE.Matrix4();
+const _tmpInstColor = new THREE.Color();
+
+const _cfgOut = {
+  skyColor: new THREE.Color(),
+  zenithColor: new THREE.Color(),
+  fogColor: new THREE.Color(),
+  fogNear: 70,
+  fogFar: 260,
+  sunIntensity: 1,
+  sunColor: new THREE.Color(),
+  moonIntensity: 0,
+  moonColor: new THREE.Color(),
+  ambientColor: new THREE.Color(),
+  ambientIntensity: 0.5,
+  hemiSkyColor: new THREE.Color(),
+  hemiGroundColor: new THREE.Color(),
+  hemiIntensity: 0.5,
+  nightFactor: 0,
+  starOpacity: 0,
+  cloudColor: new THREE.Color(),
+  envIntensity: 0.65
+};
 
 function interpolateDayNightConfig(timeOfDay) {
   let t = timeOfDay % 24.0;
@@ -243,81 +307,152 @@ function interpolateDayNightConfig(timeOfDay) {
   const alpha = range === 0 ? 0 : (t - kf1.t) / range;
   const smoothAlpha = alpha * alpha * (3 - 2 * alpha);
 
-  const lerpCol = (hex1, hex2) => {
+  const lerpInto = (hex1, hex2, target) => {
     _tmpColorA.setHex(hex1);
     _tmpColorB.setHex(hex2);
-    return _tmpColorA.lerp(_tmpColorB, smoothAlpha);
+    target.copy(_tmpColorA).lerp(_tmpColorB, smoothAlpha);
   };
   const lerpNum = (v1, v2) => v1 + (v2 - v1) * smoothAlpha;
 
-  return {
-    skyColor: lerpCol(kf1.sky, kf2.sky).clone(),
-    fogColor: lerpCol(kf1.fog, kf2.fog).clone(),
-    fogNear: lerpNum(kf1.fogNear, kf2.fogNear),
-    fogFar: lerpNum(kf1.fogFar, kf2.fogFar),
-    sunIntensity: lerpNum(kf1.sunIntensity, kf2.sunIntensity),
-    sunColor: lerpCol(kf1.sunColor, kf2.sunColor).clone(),
-    moonIntensity: lerpNum(kf1.moonIntensity, kf2.moonIntensity),
-    moonColor: lerpCol(kf1.moonColor, kf2.moonColor).clone(),
-    ambientColor: lerpCol(kf1.ambientColor, kf2.ambientColor).clone(),
-    ambientIntensity: lerpNum(kf1.ambientIntensity, kf2.ambientIntensity),
-    hemiSkyColor: lerpCol(kf1.hemiSky, kf2.hemiSky).clone(),
-    hemiGroundColor: lerpCol(kf1.hemiGround, kf2.hemiGround).clone(),
-    hemiIntensity: lerpNum(kf1.hemiIntensity, kf2.hemiIntensity),
-    nightFactor: lerpNum(kf1.nightFactor, kf2.nightFactor),
-    starOpacity: lerpNum(kf1.starOpacity, kf2.starOpacity)
-  };
+  lerpInto(kf1.sky, kf2.sky, _cfgOut.skyColor);
+  lerpInto(kf1.zenith, kf2.zenith, _cfgOut.zenithColor);
+  lerpInto(kf1.fog, kf2.fog, _cfgOut.fogColor);
+  _cfgOut.fogNear = lerpNum(kf1.fogNear, kf2.fogNear);
+  _cfgOut.fogFar = lerpNum(kf1.fogFar, kf2.fogFar);
+  _cfgOut.sunIntensity = lerpNum(kf1.sunIntensity, kf2.sunIntensity);
+  lerpInto(kf1.sunColor, kf2.sunColor, _cfgOut.sunColor);
+  _cfgOut.moonIntensity = lerpNum(kf1.moonIntensity, kf2.moonIntensity);
+  lerpInto(kf1.moonColor, kf2.moonColor, _cfgOut.moonColor);
+  lerpInto(kf1.ambientColor, kf2.ambientColor, _cfgOut.ambientColor);
+  _cfgOut.ambientIntensity = lerpNum(kf1.ambientIntensity, kf2.ambientIntensity);
+  lerpInto(kf1.hemiSky, kf2.hemiSky, _cfgOut.hemiSkyColor);
+  lerpInto(kf1.hemiGround, kf2.hemiGround, _cfgOut.hemiGroundColor);
+  _cfgOut.hemiIntensity = lerpNum(kf1.hemiIntensity, kf2.hemiIntensity);
+  _cfgOut.nightFactor = lerpNum(kf1.nightFactor, kf2.nightFactor);
+  _cfgOut.starOpacity = lerpNum(kf1.starOpacity, kf2.starOpacity);
+  lerpInto(kf1.cloudColor, kf2.cloudColor, _cfgOut.cloudColor);
+  _cfgOut.envIntensity = lerpNum(kf1.envIntensity, kf2.envIntensity);
+
+  return _cfgOut;
+}
+
+function hash2D(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function getBiomeBaseElevation(biome, gx, gy) {
+  switch (biome) {
+    case BIOMES.DEEP_WATER:
+      return -2.75;
+    case BIOMES.WATER:
+      return -0.55;
+    case BIOMES.SAND:
+      return 0.34 + Math.sin(gx * 0.32 + gy * 0.41) * 0.06;
+    case BIOMES.GRASS:
+      return 0.86 + Math.sin(gx * 0.22 + gy * 0.29) * 0.14;
+    case BIOMES.FOREST:
+      return 1.24 + Math.cos(gx * 0.25 + gy * 0.21) * 0.18;
+    case BIOMES.MOUNTAIN:
+      return 2.75 + Math.sin(gx * 0.42) * Math.cos(gy * 0.42) * 1.25;
+    default:
+      return 0.4;
+  }
+}
+
+function getBiomeBaseColorHex(biome) {
+  switch (biome) {
+    case BIOMES.DEEP_WATER: return 0x092138;
+    case BIOMES.WATER: return 0x14578a;
+    case BIOMES.SAND: return 0xe4c78d;
+    case BIOMES.GRASS: return 0x4ca346;
+    case BIOMES.FOREST: return 0x2d6829;
+    case BIOMES.MOUNTAIN: return 0x737e8a;
+    default: return 0x3b8a3f;
+  }
+}
+
+function detectSoftwareRenderer() {
+  try {
+    const probeCanvas = document.createElement('canvas');
+    const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    if (!ext) return false;
+    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+    return /SwiftShader|llvmpipe|Software|Microsoft Basic/i.test(rendererStr);
+  } catch {
+    return false;
+  }
 }
 
 export class Renderer3D {
   constructor(canvasContainer) {
     this.container = canvasContainer;
+    this.isSoftwareGl = detectSoftwareRenderer();
+    this.currentWorld = null;
 
     // シーン
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x87ceeb);
-    // 近距離はフォグがかからず極めてクリア、遠景だけ自然にフェードする線形フォグ
-    this.scene.fog = new THREE.Fog(0x87ceeb, 70, 260);
+    this.scene.background = new THREE.Color(0x8bc8f5);
+    this.scene.fog = new THREE.Fog(0x8bc8f5, 74, 270);
 
     // レンダラー
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance'
+    });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.toneMappingExposure = 1.16;
     this.container.appendChild(this.renderer.domElement);
 
     // カメラ（二人称視点カメラ）
-    this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, 500);
+    this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.2, 520);
     this.scene.add(this.camera);
 
-    // 二人称カメラからの夜間視界サポートライト（観察者・プレイヤー視野を明るく照らす）
+    // 二人称カメラからの夜間視界サポートライト
     this.cameraLight = new THREE.PointLight(0xdceaff, 0, 70, 1.0);
     this.camera.add(this.cameraLight);
 
     // 二人称カメラ設定
     this.cameraMode = 'spirit'; // 'spirit' | 'creature'
-    this.cameraTargetEntity = null; // 視界ジャック対象（敵や動物）
+    this.cameraTargetEntity = null;
     this.cameraTargetName = '守護精霊 ナビ (Guardian Spirit)';
 
     // 観察者（守護精霊）のパラメータ
-    this.spiritAngle = Math.PI * 0.25; // プレイヤー周囲の水平角度
-    this.spiritPitch = 0.55;           // 仰角（ラジアン）
-    this.spiritDistance = 14.0;        // プレイヤーからの距離
+    this.spiritAngle = Math.PI * 0.25;
+    this.spiritPitch = 0.55;
+    this.spiritDistance = 14.0;
     this.targetDistance = 14.0;
     this.spiritHeightOffset = 4.5;
 
     this.spiritPos = new THREE.Vector3();
     this.spiritModel = new THREE.Group();
 
-    // ライティング
+    // プロシージャル IBL 環境マップ
+    this.envRenderTarget = null;
+    this.initEnvironmentMap();
+
+    // ライティング & 天球
     this.initLighting();
 
-    // 地形・海
+    // 地形・海・自然装飾
     this.terrainMesh = null;
     this.oceanMesh = null;
+    this.oceanUniforms = null;
+    this.grassUniforms = null;
+    this.natureMeshes = [];
+    this.islandDisposables = [];
+    this.heightGrid = null;
+    this.terrainSegsX = 0;
+    this.terrainSegsZ = 0;
+    this.terrainWidth = 0;
+    this.terrainHeight = 0;
 
     // エンティティメッシュ追跡マップ
     this.resourceMeshes = new Map();
@@ -325,11 +460,12 @@ export class Renderer3D {
     this.animalMeshes = new Map();
     this.enemyMeshes = new Map();
     this.droppedItemMeshes = new Map();
-    this.particleObjects = [];
+
+    // 3D パーティクル・環境粒子・ポップアップ
+    this.initParticleAndPopupSystems();
 
     // プレイヤー 3D
     this.player3D = createPlayerModel();
-    // 夜間でもプレイヤーの周囲や足元が確認できる淡い月光・観察者の光
     this.playerNightLight = new THREE.PointLight(0xa5c2f0, 0.75, 24, 1.0);
     this.playerNightLight.position.set(0, 2.0, 0);
     this.player3D.root.add(this.playerNightLight);
@@ -346,42 +482,96 @@ export class Renderer3D {
     this.initPlacementPreview();
     this.initFishingVisuals();
 
-    // リサイズハンドラ
     window.addEventListener('resize', () => this.onWindowResize());
   }
 
+  initEnvironmentMap() {
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+
+      // 天頂〜水平〜地面のプロシージャル環境ドーム
+      const envDomeGeom = new THREE.SphereGeometry(20, 24, 16);
+      const envDomeMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vDir;
+          void main() {
+            float y = vDir.y;
+            vec3 sky = mix(vec3(0.55, 0.78, 0.96), vec3(0.22, 0.52, 0.88), clamp(y, 0.0, 1.0));
+            vec3 ground = mix(vec3(0.24, 0.32, 0.22), vec3(0.08, 0.16, 0.24), clamp(-y, 0.0, 1.0));
+            vec3 col = y >= 0.0 ? sky : ground;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      envScene.add(new THREE.Mesh(envDomeGeom, envDomeMat));
+
+      const sunBlobGeom = new THREE.SphereGeometry(2.5, 12, 12);
+      const sunBlobMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.0, 1.7) });
+      const sunBlob = new THREE.Mesh(sunBlobGeom, sunBlobMat);
+      sunBlob.position.set(10, 12, 6);
+      envScene.add(sunBlob);
+
+      this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
+      this.scene.environment = this.envRenderTarget.texture;
+      this.scene.environmentIntensity = 0.68;
+
+      envDomeGeom.dispose();
+      envDomeMat.dispose();
+      sunBlobGeom.dispose();
+      sunBlobMat.dispose();
+      pmrem.dispose();
+    } catch {
+      // Fallback safely if PMREM is unavailable
+    }
+  }
+
   initLighting() {
-    // 環境光
-    this.ambientLight = new THREE.AmbientLight(0xddeeff, 0.45);
+    this.ambientLight = new THREE.AmbientLight(0xddeeff, 0.48);
     this.scene.add(this.ambientLight);
 
-    // 半球光
-    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x444455, 0.35);
+    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x445544, 0.45);
     this.scene.add(this.hemiLight);
 
-    // 太陽光 (DirectionalLight)
-    this.sunLight = new THREE.DirectionalLight(0xfffaed, 1.35);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
+    // 主太陽光 (DirectionalLight + ソフトシャドウ)
+    this.sunLight = new THREE.DirectionalLight(0xfffaed, 1.4);
+    this.sunLight.castShadow = !this.isSoftwareGl;
+    const shadowSize = this.isSoftwareGl ? 1024 : 2048;
+    this.sunLight.shadow.mapSize.width = shadowSize;
+    this.sunLight.shadow.mapSize.height = shadowSize;
     this.sunLight.shadow.camera.near = 0.5;
-    this.sunLight.shadow.camera.far = 160;
-    const d = 35;
+    this.sunLight.shadow.camera.far = 175;
+    const d = 42;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.radius = 2.5;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
+    // 逆光側のクール・リム／フィルライト（立体感の強調）
+    this.fillLight = new THREE.DirectionalLight(0x8bb8ff, 0.28);
+    this.fillLight.castShadow = false;
+    this.scene.add(this.fillLight);
+    this.scene.add(this.fillLight.target);
+
     // 月光 (DirectionalLight)
-    this.moonLight = new THREE.DirectionalLight(0x92b2de, 0.65);
+    this.moonLight = new THREE.DirectionalLight(0x98b9e8, 0.68);
     this.moonLight.castShadow = false;
     this.scene.add(this.moonLight);
     this.scene.add(this.moonLight.target);
 
-    // 太陽・月・星空の天球オブジェクト初期化
     this.initCelestialSky();
   }
 
@@ -389,75 +579,266 @@ export class Renderer3D {
     this.skyDomeGroup = new THREE.Group();
     this.scene.add(this.skyDomeGroup);
 
+    // 0. グラデーション大気スカイドーム
+    this.skyUniforms = {
+      uZenithColor: { value: new THREE.Color(0x246cc2) },
+      uHorizonColor: { value: new THREE.Color(0x7ec0f2) },
+      uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.2) },
+      uSunColor: { value: new THREE.Color(0xfff0c8) },
+      uSunGlow: { value: 1.0 }
+    };
+    const skyDomeGeom = new THREE.SphereGeometry(295, 32, 20);
+    const skyDomeMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenithColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uSunGlow;
+        varying vec3 vWorldDir;
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = clamp(dir.y, 0.0, 1.0);
+          float horizonMix = pow(1.0 - h, 2.15);
+          vec3 col = mix(uZenithColor, uHorizonColor, horizonMix);
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sunDot, 10.0) * 0.28 * uSunGlow;
+          col += uSunColor * pow(sunDot, 56.0) * 0.55 * uSunGlow;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    this.skyDomeMesh = new THREE.Mesh(skyDomeGeom, skyDomeMat);
+    this.skyDomeGroup.add(this.skyDomeMesh);
+
     // 1. 太陽メッシュ（輝く球体＋コロナ光輪）
     this.sunGroup = new THREE.Group();
-    const sunGeom = new THREE.SphereGeometry(6.5, 20, 20);
-    this.sunMat = new THREE.MeshBasicMaterial({ color: 0xfff6dd, depthWrite: false });
-    const sunCore = new THREE.Mesh(sunGeom, this.sunMat);
-    this.sunGroup.add(sunCore);
+    const sunGeom = new THREE.SphereGeometry(6.8, 20, 20);
+    this.sunMat = new THREE.MeshBasicMaterial({ color: 0xfff6dd, depthWrite: false, fog: false });
+    this.sunGroup.add(new THREE.Mesh(sunGeom, this.sunMat));
 
-    const sunHaloGeom = new THREE.RingGeometry(6.5, 13.5, 32);
+    const sunHaloGeom = new THREE.RingGeometry(6.8, 15.0, 32);
     this.sunHaloMat = new THREE.MeshBasicMaterial({
       color: 0xffaa44,
       transparent: true,
       opacity: 0.45,
       side: THREE.DoubleSide,
-      depthWrite: false
+      depthWrite: false,
+      fog: false
     });
-    const sunHalo = new THREE.Mesh(sunHaloGeom, this.sunHaloMat);
-    this.sunGroup.add(sunHalo);
+    this.sunGroup.add(new THREE.Mesh(sunHaloGeom, this.sunHaloMat));
     this.skyDomeGroup.add(this.sunGroup);
 
-    // 2. 月メッシュ（青白く澄んだ月球＋月光オーラ）
+    // 2. 月メッシュ
     this.moonGroup = new THREE.Group();
     const moonGeom = new THREE.SphereGeometry(5.2, 20, 20);
-    this.moonMat = new THREE.MeshBasicMaterial({ color: 0xdff0ff, depthWrite: false });
-    const moonCore = new THREE.Mesh(moonGeom, this.moonMat);
-    this.moonGroup.add(moonCore);
+    this.moonMat = new THREE.MeshBasicMaterial({ color: 0xdff0ff, depthWrite: false, fog: false });
+    this.moonGroup.add(new THREE.Mesh(moonGeom, this.moonMat));
 
-    const moonHaloGeom = new THREE.RingGeometry(5.2, 10.5, 32);
+    const moonHaloGeom = new THREE.RingGeometry(5.2, 11.2, 32);
     this.moonHaloMat = new THREE.MeshBasicMaterial({
       color: 0x90c0ff,
       transparent: true,
-      opacity: 0.40,
+      opacity: 0.38,
       side: THREE.DoubleSide,
-      depthWrite: false
+      depthWrite: false,
+      fog: false
     });
-    const moonHalo = new THREE.Mesh(moonHaloGeom, this.moonHaloMat);
-    this.moonGroup.add(moonHalo);
+    this.moonGroup.add(new THREE.Mesh(moonHaloGeom, this.moonHaloMat));
     this.skyDomeGroup.add(this.moonGroup);
 
-    // 3. 星空パーティクル（夜空のきらめく星々）
-    const starCount = 750;
+    // 3. 流れる 3D 雲クラスタ
+    this.cloudGroup = new THREE.Group();
+    this.cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.95,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.86,
+      depthWrite: false,
+      fog: false
+    });
+    this.clouds = [];
+    const puffGeom = new THREE.SphereGeometry(1, 10, 8);
+    const cloudCount = 18;
+    for (let i = 0; i < cloudCount; i++) {
+      const cluster = new THREE.Group();
+      const angle = (i / cloudCount) * Math.PI * 2 + hash2D(i, 3) * 0.4;
+      const dist = 85 + hash2D(i, 7) * 95;
+      const cx = Math.cos(angle) * dist;
+      const cz = Math.sin(angle) * dist;
+      const cy = 44 + hash2D(i, 11) * 18;
+      cluster.position.set(cx, cy, cz);
+
+      const puffCount = 3 + Math.floor(hash2D(i, 17) * 3);
+      for (let p = 0; p < puffCount; p++) {
+        const puff = new THREE.Mesh(puffGeom, this.cloudMat);
+        const s = 3.6 + hash2D(i * 7 + p, 19) * 3.8;
+        puff.scale.set(s * 1.45, s * 0.62, s * 1.05);
+        puff.position.set(
+          (p - (puffCount - 1) * 0.5) * 4.2,
+          hash2D(i * 5 + p, 23) * 1.4,
+          (hash2D(i * 3 + p, 29) - 0.5) * 2.5
+        );
+        cluster.add(puff);
+      }
+      cluster.rotation.y = hash2D(i, 31) * Math.PI;
+      cluster.userData.speed = 1.4 + hash2D(i, 37) * 1.6;
+      this.cloudGroup.add(cluster);
+      this.clouds.push(cluster);
+    }
+    this.skyDomeGroup.add(this.cloudGroup);
+
+    // 4. カラー星空パーティクル
+    const starCount = 850;
     const starPositions = new Float32Array(starCount * 3);
+    const starColors = new Float32Array(starCount * 3);
+    const palette = [
+      new THREE.Color(0xffffff),
+      new THREE.Color(0xdbeafe),
+      new THREE.Color(0xfef3c7),
+      new THREE.Color(0xe0e7ff)
+    ];
     for (let i = 0; i < starCount; i++) {
       const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(Math.random() * 0.88 + 0.05); // 水平線より上空
-      const r = 180 + Math.random() * 30;
+      const phi = Math.acos(Math.random() * 0.88 + 0.05);
+      const r = 195 + Math.random() * 35;
 
       starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPositions[i * 3 + 1] = r * Math.cos(phi);
       starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+      const col = palette[i % palette.length];
+      starColors[i * 3] = col.r;
+      starColors[i * 3 + 1] = col.g;
+      starColors[i * 3 + 2] = col.b;
     }
 
     const starGeom = new THREE.BufferGeometry();
     starGeom.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeom.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
     this.starMat = new THREE.PointsMaterial({
-      color: 0xffffff,
-      size: 2.2,
+      vertexColors: true,
+      size: 2.3,
       transparent: true,
       opacity: 0.0,
-      depthWrite: false
+      depthWrite: false,
+      fog: false
     });
     this.starPoints = new THREE.Points(starGeom, this.starMat);
     this.skyDomeGroup.add(this.starPoints);
   }
 
+  initParticleAndPopupSystems() {
+    // 1. 3D ゲームプレイパーティクル（薪火の火の粉、水しぶき、伐採・採掘片など）
+    this.maxParticles = 256;
+    const partGeom = new THREE.DodecahedronGeometry(0.14, 0);
+    const partMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.particleInstancedMesh = new THREE.InstancedMesh(partGeom, partMat, this.maxParticles);
+    this.particleInstancedMesh.count = 0;
+    this.particleInstancedMesh.frustumCulled = false;
+    this.particleInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.particleInstancedMesh);
+
+    // 2. 環境パーティクル（昼：陽光の花粉・光塵 / 夜：ホタル）
+    this.maxAmbient = 64;
+    const ambGeom = new THREE.SphereGeometry(0.085, 6, 6);
+    const ambMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false
+    });
+    this.ambientInstancedMesh = new THREE.InstancedMesh(ambGeom, ambMat, this.maxAmbient);
+    this.ambientInstancedMesh.count = this.maxAmbient;
+    this.ambientInstancedMesh.frustumCulled = false;
+    this.ambientInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.ambientInstancedMesh);
+
+    this.ambientSeeds = [];
+    for (let i = 0; i < this.maxAmbient; i++) {
+      this.ambientSeeds.push({
+        angle: Math.random() * Math.PI * 2,
+        dist: 3 + Math.random() * 22,
+        height: 0.6 + Math.random() * 3.8,
+        speed: 0.4 + Math.random() * 0.9,
+        phase: Math.random() * Math.PI * 2,
+        scale: 0.65 + Math.random() * 0.85
+      });
+    }
+
+    // 3. 3D ポップアップテキスト スプライトプール
+    this.popupPool = [];
+    this.popupTextureCache = new Map();
+    for (let i = 0; i < 24; i++) {
+      const mat = new THREE.SpriteMaterial({
+        transparent: true,
+        depthWrite: false,
+        depthTest: false
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.renderOrder = 1010;
+      this.scene.add(sprite);
+      this.popupPool.push(sprite);
+    }
+  }
+
+  getPopupTexture(text, color) {
+    const key = `${text}__${color}`;
+    if (this.popupTextureCache.has(key)) {
+      return this.popupTextureCache.get(key);
+    }
+    if (this.popupTextureCache.size >= 64) {
+      const oldestKey = this.popupTextureCache.keys().next().value;
+      const oldTex = this.popupTextureCache.get(oldestKey);
+      if (oldTex) oldTex.dispose();
+      this.popupTextureCache.delete(oldestKey);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = '900 24px "Segoe UI", "Hiragino Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(10, 15, 25, 0.88)';
+    ctx.strokeText(text, 128, 32);
+    ctx.fillStyle = color || '#ffffff';
+    ctx.fillText(text, 128, 32);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.popupTextureCache.set(key, tex);
+    return tex;
+  }
+
   initReticle() {
-    // 地面に投影されるターゲットレティクルリング
-    const geom = new THREE.RingGeometry(0.55, 0.7, 32);
+    const geom = new THREE.RingGeometry(0.55, 0.72, 32);
     geom.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false
+    });
     this.reticleMesh = new THREE.Mesh(geom, mat);
     this.reticleMesh.visible = false;
     this.scene.add(this.reticleMesh);
@@ -470,92 +851,463 @@ export class Renderer3D {
     this.currentPreviewType = null;
   }
 
-  // 島の 3D 地形と海面の構築
+  // 島の 3D 地形・高品質海面・自然プロップ（草花・小石）の構築
   buildIsland(world) {
+    this.currentWorld = world;
     const w = world.width;
     const h = world.height;
-    const geom = new THREE.PlaneGeometry(w * 2.0, h * 2.0, w - 1, h - 1);
+    const segsX = (w - 1) * 2;
+    const segsZ = (h - 1) * 2;
+    this.terrainSegsX = segsX;
+    this.terrainSegsZ = segsZ;
+    this.terrainWidth = w;
+    this.terrainHeight = h;
+
+    const geom = new THREE.PlaneGeometry(w * 2.0, h * 2.0, segsX, segsZ);
     geom.rotateX(-Math.PI / 2);
 
     const pos = geom.attributes.position;
-    const colors = [];
+    const vertCount = pos.count;
+    const colors = new Float32Array(vertCount * 3);
+    this.heightGrid = new Float32Array(vertCount);
 
-    // バイオーム高度 & カラー
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = y * w + x;
-        const biome = world.tiles[idx];
+    const c00 = new THREE.Color();
+    const c10 = new THREE.Color();
+    const c01 = new THREE.Color();
+    const c11 = new THREE.Color();
+    const cTop = new THREE.Color();
+    const cBot = new THREE.Color();
+    const cFinal = new THREE.Color();
 
-        let elev = 0;
-        let c = new THREE.Color();
+    const cols = segsX + 1;
+    const rows = segsZ + 1;
 
-        switch (biome) {
-          case BIOMES.DEEP_WATER:
-            elev = -2.8;
-            c.setHex(0x0a2239);
-            break;
-          case BIOMES.WATER:
-            elev = -0.5;
-            c.setHex(0x195e93);
-            break;
-          case BIOMES.SAND:
-            elev = 0.35 + Math.sin(x * 0.3 + y * 0.4) * 0.08;
-            c.setHex(0xdfbe83);
-            break;
-          case BIOMES.GRASS:
-            elev = 0.85 + Math.sin(x * 0.2 + y * 0.3) * 0.15;
-            c.setHex(0x3e8e41);
-            break;
-          case BIOMES.FOREST:
-            elev = 1.25 + Math.cos(x * 0.25 + y * 0.2) * 0.2;
-            c.setHex(0x275924);
-            break;
-          case BIOMES.MOUNTAIN:
-            elev = 2.8 + Math.sin(x * 0.4) * Math.cos(y * 0.4) * 1.5;
-            c.setHex(0x6b7782);
-            break;
-          default:
-            elev = 0;
-            c.setHex(0x2e7d32);
+    for (let iy = 0; iy < rows; iy++) {
+      const gy = (iy / segsZ) * (h - 1);
+      const y0 = Math.floor(gy);
+      const y1 = Math.min(h - 1, y0 + 1);
+      const fy = gy - y0;
+      const sy = fy * fy * (3 - 2 * fy);
+
+      for (let ix = 0; ix < cols; ix++) {
+        const gx = (ix / segsX) * (w - 1);
+        const x0 = Math.floor(gx);
+        const x1 = Math.min(w - 1, x0 + 1);
+        const fx = gx - x0;
+        const sx = fx * fx * (3 - 2 * fx);
+
+        const b00 = world.tiles[y0 * w + x0];
+        const b10 = world.tiles[y0 * w + x1];
+        const b01 = world.tiles[y1 * w + x0];
+        const b11 = world.tiles[y1 * w + x1];
+
+        const e00 = getBiomeBaseElevation(b00, x0, y0);
+        const e10 = getBiomeBaseElevation(b10, x1, y0);
+        const e01 = getBiomeBaseElevation(b01, x0, y1);
+        const e11 = getBiomeBaseElevation(b11, x1, y1);
+
+        let elev = (e00 * (1 - sx) + e10 * sx) * (1 - sy) + (e01 * (1 - sx) + e11 * sx) * sy;
+
+        // 微細な多層地形起伏ノイズ（水中以外）
+        if (elev > 0.1) {
+          const micro = Math.sin(gx * 1.45 + gy * 0.9) * Math.cos(gx * 0.7 - gy * 1.35) * 0.07;
+          elev += micro;
         }
 
-        pos.setY(idx, elev);
-        colors.push(c.r, c.g, c.b);
+        const vIdx = iy * cols + ix;
+        pos.setY(vIdx, elev);
+        this.heightGrid[vIdx] = elev;
+
+        c00.setHex(getBiomeBaseColorHex(b00));
+        c10.setHex(getBiomeBaseColorHex(b10));
+        c01.setHex(getBiomeBaseColorHex(b01));
+        c11.setHex(getBiomeBaseColorHex(b11));
+
+        cTop.copy(c00).lerp(c10, sx);
+        cBot.copy(c01).lerp(c11, sx);
+        cFinal.copy(cTop).lerp(cBot, sy);
+
+        // 自然な色彩バリエーションと濡れた砂浜グラデーション
+        const tintNoise = (hash2D(Math.floor(gx * 2), Math.floor(gy * 2)) - 0.5) * 0.08;
+        cFinal.offsetHSL(tintNoise * 0.15, tintNoise * 0.25, tintNoise * 0.35);
+        if (elev > -0.15 && elev < 0.24) {
+          cFinal.multiplyScalar(0.84);
+        }
+
+        colors[vIdx * 3] = cFinal.r;
+        colors[vIdx * 3 + 1] = cFinal.g;
+        colors[vIdx * 3 + 2] = cFinal.b;
       }
     }
 
-    geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geom.computeVertexNormals();
+
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 1);
+    const terrainDetailTex = createTerrainDetailTexture();
+    terrainDetailTex.anisotropy = maxAniso;
+    const terrainBumpTex = createTerrainBumpTexture();
+    terrainBumpTex.anisotropy = maxAniso;
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.85,
-      metalness: 0.1,
-      flatShading: true
+      map: terrainDetailTex,
+      bumpMap: terrainBumpTex,
+      bumpScale: 0.14,
+      roughness: 0.88,
+      metalness: 0.04,
+      flatShading: false
     });
 
     this.terrainMesh = new THREE.Mesh(geom, mat);
     this.terrainMesh.position.set((w * 2.0) / 2, 0, (h * 2.0) / 2);
     this.terrainMesh.receiveShadow = true;
     this.scene.add(this.terrainMesh);
+    this.islandDisposables.push(terrainDetailTex, terrainBumpTex);
 
-    // 立体海面
-    const oceanGeom = new THREE.PlaneGeometry(w * 3.5, h * 3.5, 32, 32);
+    // 沿岸距離マップ（DataTexture）を生成して海面シェーダーの浅瀬＆白波に利用
+    const landMask = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const b = world.tiles[i];
+      landMask[i] = (b !== BIOMES.DEEP_WATER && b !== BIOMES.WATER) ? 1.0 : 0.0;
+    }
+    // 4パス拡散ブラーで滑らかな海岸距離場を生成
+    let curr = landMask;
+    let next = new Float32Array(w * h);
+    for (let pass = 0; pass < 4; pass++) {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = y * w + x;
+          if (landMask[idx] >= 1.0) {
+            next[idx] = 1.0;
+            continue;
+          }
+          let sum = curr[idx] * 2.0;
+          let weight = 2.0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                sum += curr[ny * w + nx];
+                weight += 1.0;
+              }
+            }
+          }
+          next[idx] = sum / weight;
+        }
+      }
+      const tmp = curr;
+      curr = next;
+      next = tmp;
+    }
+
+    const mapData = new Uint8Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const val = Math.round(Math.min(1, Math.max(0, curr[i])) * 255);
+      mapData[i * 4] = val;
+      mapData[i * 4 + 1] = val;
+      mapData[i * 4 + 2] = val;
+      mapData[i * 4 + 3] = 255;
+    }
+    const islandMapTex = new THREE.DataTexture(mapData, w, h, THREE.RGBAFormat);
+    islandMapTex.minFilter = THREE.LinearFilter;
+    islandMapTex.magFilter = THREE.LinearFilter;
+    islandMapTex.needsUpdate = true;
+
+    const waterNormalTex = createWaterNormalTexture();
+    waterNormalTex.anisotropy = maxAniso;
+    this.waterNormalTex = waterNormalTex;
+
+    this.oceanUniforms = {
+      uTime: { value: 0 },
+      uIslandMap: { value: islandMapTex },
+      uWorldSize: { value: new THREE.Vector2(w * 2.0, h * 2.0) }
+    };
+
+    // シェーダー強化済み立体海面（波うねり＋浅瀬ターコイズ＋沿岸白波）
+    const oceanSegs = this.isSoftwareGl ? 48 : 96;
+    const oceanGeom = new THREE.PlaneGeometry(w * 3.5, h * 3.5, oceanSegs, oceanSegs);
     oceanGeom.rotateX(-Math.PI / 2);
-    const oceanMat = new THREE.MeshStandardMaterial({
-      color: 0x0077be,
+    const oceanMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      normalMap: waterNormalTex,
+      normalScale: new THREE.Vector2(0.45, 0.45),
       transparent: true,
-      opacity: 0.75,
-      roughness: 0.15,
-      metalness: 0.4
+      opacity: 0.87,
+      roughness: 0.14,
+      metalness: 0.12,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 1.35
     });
+
+    oceanMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = this.oceanUniforms.uTime;
+      shader.uniforms.uIslandMap = this.oceanUniforms.uIslandMap;
+      shader.uniforms.uWorldSize = this.oceanUniforms.uWorldSize;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uTime;
+          varying vec2 vOceanWorldXZ;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec4 oceanWp = modelMatrix * vec4(transformed, 1.0);
+          float w1 = sin(oceanWp.x * 0.42 + uTime * 1.45) * cos(oceanWp.z * 0.36 + uTime * 1.15) * 0.085;
+          float w2 = sin((oceanWp.x + oceanWp.z) * 0.78 - uTime * 2.1) * 0.04;
+          transformed.y += w1 + w2;
+          vOceanWorldXZ = oceanWp.xz;`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uTime;
+          uniform sampler2D uIslandMap;
+          uniform vec2 uWorldSize;
+          varying vec2 vOceanWorldXZ;`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          vec2 islandUv = vOceanWorldXZ / uWorldSize;
+          float landProx = 0.0;
+          if (islandUv.x >= 0.0 && islandUv.x <= 1.0 && islandUv.y >= 0.0 && islandUv.y <= 1.0) {
+            landProx = texture2D(uIslandMap, islandUv).r;
+          }
+          vec3 deepCol = vec3(0.025, 0.24, 0.48);
+          vec3 shallowCol = vec3(0.08, 0.65, 0.70);
+          diffuseColor.rgb = mix(deepCol, shallowCol, smoothstep(0.14, 0.78, landProx));
+          float foamWave = sin(landProx * 26.0 - uTime * 3.4 + sin(vOceanWorldXZ.x * 0.65) * 1.3);
+          float foamBand = smoothstep(0.54, 0.92, landProx) * smoothstep(0.24, 0.78, foamWave);
+          float shoreEdge = smoothstep(0.84, 0.97, landProx) * 0.72;
+          float foam = clamp(foamBand * 0.65 + shoreEdge, 0.0, 0.92);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.97, 1.0), foam);`
+        );
+    };
+
     this.oceanMesh = new THREE.Mesh(oceanGeom, oceanMat);
-    this.oceanMesh.position.set((w * 2.0) / 2, 0.05, (h * 2.0) / 2);
+    this.oceanMesh.position.set((w * 2.0) / 2, 0.06, (h * 2.0) / 2);
     this.oceanMesh.receiveShadow = true;
     this.scene.add(this.oceanMesh);
+    this.islandDisposables.push(islandMapTex, waterNormalTex);
+
+    // インスタンス化された草叢・野花・小石を追加
+    this.buildNatureInstancedProps(world);
   }
 
-  // セーブデータのロード時などに3D地形・海面を再構築
+  buildNatureInstancedProps(world) {
+    const w = world.width;
+    const h = world.height;
+
+    const grassMatrices = [];
+    const grassColors = [];
+    const flowerMatrices = [];
+    const flowerColors = [];
+    const pebbleMatrices = [];
+    const pebbleColors = [];
+
+    const flowerPalette = [0xfef08a, 0xfda4af, 0x93c5fd, 0xfde047, 0xf5f3ff];
+    const maxGrass = this.isSoftwareGl ? 1000 : 2200;
+    const maxFlowers = this.isSoftwareGl ? 180 : 400;
+    const maxPebbles = this.isSoftwareGl ? 220 : 480;
+
+    for (let ty = 1; ty < h - 1; ty++) {
+      for (let tx = 1; tx < w - 1; tx++) {
+        const biome = world.tiles[ty * w + tx];
+        if (biome === BIOMES.GRASS || biome === BIOMES.FOREST) {
+          const tuftsHere = biome === BIOMES.FOREST ? 2 : 3;
+          for (let k = 0; k < tuftsHere; k++) {
+            if (grassMatrices.length >= maxGrass) break;
+            const r1 = hash2D(tx * 13 + k, ty * 17);
+            if (r1 < 0.38) continue;
+            const wx2 = (tx + 0.15 + hash2D(tx + k * 3, ty * 7) * 0.7) * TILE_SIZE;
+            const wy2 = (ty + 0.15 + hash2D(tx * 5, ty + k * 11) * 0.7) * TILE_SIZE;
+            const x3 = wx2 * WORLD_SCALE;
+            const z3 = wy2 * WORLD_SCALE;
+            const y3 = this.getTerrainHeight(wx2, wy2, world);
+            if (y3 < 0.35) continue;
+
+            _tmpVec3.set(x3, y3 - 0.02, z3);
+            _tmpQuat.setFromAxisAngle(_tmpVec3C.set(0, 1, 0), hash2D(tx + k, ty * 19) * Math.PI * 2);
+            const s = 0.75 + hash2D(tx * 23, ty + k) * 0.65;
+            _tmpScale.set(s, s * (0.85 + hash2D(tx, ty + k * 5) * 0.5), s);
+            const mat = new THREE.Matrix4().compose(_tmpVec3, _tmpQuat, _tmpScale);
+            grassMatrices.push(mat);
+
+            const col = new THREE.Color(biome === BIOMES.FOREST ? 0x2f7d32 : 0x52b043);
+            col.offsetHSL((r1 - 0.5) * 0.04, 0, (hash2D(tx * 7, ty + k) - 0.5) * 0.12);
+            grassColors.push(col);
+          }
+
+          // 野花
+          if (flowerMatrices.length < maxFlowers && hash2D(tx * 31, ty * 41) > 0.76) {
+            const wx2 = (tx + 0.2 + hash2D(tx * 2, ty * 9) * 0.6) * TILE_SIZE;
+            const wy2 = (ty + 0.2 + hash2D(tx * 9, ty * 2) * 0.6) * TILE_SIZE;
+            const y3 = this.getTerrainHeight(wx2, wy2, world);
+            if (y3 >= 0.45) {
+              _tmpVec3.set(wx2 * WORLD_SCALE, y3 - 0.01, wy2 * WORLD_SCALE);
+              _tmpQuat.setFromAxisAngle(_tmpVec3C.set(0, 1, 0), hash2D(tx, ty) * Math.PI * 2);
+              const s = 0.8 + hash2D(tx * 3, ty * 5) * 0.45;
+              _tmpScale.set(s, s, s);
+              flowerMatrices.push(new THREE.Matrix4().compose(_tmpVec3, _tmpQuat, _tmpScale));
+              const fHex = flowerPalette[Math.floor(hash2D(tx * 11, ty * 13) * flowerPalette.length)];
+              flowerColors.push(new THREE.Color(fHex));
+            }
+          }
+        } else if ((biome === BIOMES.SAND || biome === BIOMES.MOUNTAIN) && pebbleMatrices.length < maxPebbles) {
+          if (hash2D(tx * 29, ty * 37) > 0.58) {
+            const wx2 = (tx + 0.2 + hash2D(tx * 4, ty * 11) * 0.6) * TILE_SIZE;
+            const wy2 = (ty + 0.2 + hash2D(tx * 11, ty * 4) * 0.6) * TILE_SIZE;
+            const y3 = this.getTerrainHeight(wx2, wy2, world);
+            if (y3 > 0.12) {
+              _tmpVec3.set(wx2 * WORLD_SCALE, y3 + 0.02, wy2 * WORLD_SCALE);
+              _tmpQuat.setFromAxisAngle(_tmpVec3C.set(0, 1, 0), hash2D(tx * 7, ty * 3) * Math.PI * 2);
+              const s = 0.65 + hash2D(tx * 17, ty * 19) * 0.9;
+              _tmpScale.set(s, s * 0.55, s * 0.85);
+              pebbleMatrices.push(new THREE.Matrix4().compose(_tmpVec3, _tmpQuat, _tmpScale));
+              const col = new THREE.Color(biome === BIOMES.SAND ? 0xa8a29e : 0x64748b);
+              col.offsetHSL(0, 0, (hash2D(tx, ty) - 0.5) * 0.16);
+              pebbleColors.push(col);
+            }
+          }
+        }
+      }
+    }
+
+    // 1. 風に揺れる 3D 草叢 (InstancedMesh)
+    if (grassMatrices.length > 0) {
+      const bladeGeom = this.createGrassTuftGeometry();
+      this.grassUniforms = { uWindTime: { value: 0 } };
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.75,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      });
+      bladeMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uWindTime = this.grassUniforms.uWindTime;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform float uWindTime;`
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              vec4 instPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+              float bladeWeight = smoothstep(0.04, 0.52, position.y);
+              float sway = sin(uWindTime * 2.5 + instPos.x * 0.55 + instPos.z * 0.45) * 0.14
+                         + cos(uWindTime * 3.8 + instPos.x * 1.1) * 0.04;
+              transformed.x += sway * bladeWeight;
+              transformed.z += sway * 0.65 * bladeWeight;
+            #endif`
+          );
+      };
+
+      const grassInst = new THREE.InstancedMesh(bladeGeom, bladeMat, grassMatrices.length);
+      for (let i = 0; i < grassMatrices.length; i++) {
+        grassInst.setMatrixAt(i, grassMatrices[i]);
+        grassInst.setColorAt(i, grassColors[i]);
+      }
+      grassInst.instanceMatrix.needsUpdate = true;
+      if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
+      grassInst.computeBoundingSphere();
+      grassInst.frustumCulled = false;
+      grassInst.receiveShadow = true;
+      this.scene.add(grassInst);
+      this.natureMeshes.push(grassInst);
+    }
+
+    // 2. 野花 (InstancedMesh: 茎＋花冠)
+    if (flowerMatrices.length > 0) {
+      const stemGeom = new THREE.CylinderGeometry(0.025, 0.03, 0.28, 4);
+      stemGeom.translate(0, 0.14, 0);
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f8f29, roughness: 0.8 });
+      const stemInst = new THREE.InstancedMesh(stemGeom, stemMat, flowerMatrices.length);
+
+      const petalGeom = new THREE.DodecahedronGeometry(0.11, 0);
+      petalGeom.scale(1.15, 0.55, 1.15);
+      petalGeom.translate(0, 0.30, 0);
+      const petalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
+      const petalInst = new THREE.InstancedMesh(petalGeom, petalMat, flowerMatrices.length);
+
+      for (let i = 0; i < flowerMatrices.length; i++) {
+        stemInst.setMatrixAt(i, flowerMatrices[i]);
+        petalInst.setMatrixAt(i, flowerMatrices[i]);
+        petalInst.setColorAt(i, flowerColors[i]);
+      }
+      stemInst.instanceMatrix.needsUpdate = true;
+      petalInst.instanceMatrix.needsUpdate = true;
+      if (petalInst.instanceColor) petalInst.instanceColor.needsUpdate = true;
+      stemInst.computeBoundingSphere();
+      petalInst.computeBoundingSphere();
+      stemInst.frustumCulled = false;
+      petalInst.frustumCulled = false;
+
+      this.scene.add(stemInst, petalInst);
+      this.natureMeshes.push(stemInst, petalInst);
+    }
+
+    // 3. 小石 (InstancedMesh)
+    if (pebbleMatrices.length > 0) {
+      const pebGeom = new THREE.DodecahedronGeometry(0.18, 0);
+      const pebMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+      const pebInst = new THREE.InstancedMesh(pebGeom, pebMat, pebbleMatrices.length);
+      for (let i = 0; i < pebbleMatrices.length; i++) {
+        pebInst.setMatrixAt(i, pebbleMatrices[i]);
+        pebInst.setColorAt(i, pebbleColors[i]);
+      }
+      pebInst.instanceMatrix.needsUpdate = true;
+      if (pebInst.instanceColor) pebInst.instanceColor.needsUpdate = true;
+      pebInst.computeBoundingSphere();
+      pebInst.frustumCulled = false;
+      pebInst.receiveShadow = true;
+      this.scene.add(pebInst);
+      this.natureMeshes.push(pebInst);
+    }
+  }
+
+  createGrassTuftGeometry() {
+    // 3枚交差の立体草ブレード（頂点数最小・両面描画）
+    const positions = [];
+    const normals = [];
+    const blades = [
+      { angle: 0, tilt: 0.14, h: 0.46, w: 0.085 },
+      { angle: 2.1, tilt: 0.18, h: 0.38, w: 0.075 },
+      { angle: 4.2, tilt: 0.16, h: 0.42, w: 0.08 }
+    ];
+    for (const b of blades) {
+      const cos = Math.cos(b.angle);
+      const sin = Math.sin(b.angle);
+      const hw = b.w * 0.5;
+      const x0 = -cos * hw;
+      const z0 = -sin * hw;
+      const x1 = cos * hw;
+      const z1 = sin * hw;
+      const xt = -sin * b.tilt;
+      const zt = cos * b.tilt;
+      positions.push(x0, 0, z0, x1, 0, z1, xt, b.h, zt);
+      const nx = -sin;
+      const nz = cos;
+      normals.push(nx, 0.25, nz, nx, 0.25, nz, nx, 0.45, nz);
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    return geom;
+  }
+
+  // セーブデータのロード時などに3D地形・海面・自然プロップを安全に再構築
   rebuildIsland(world) {
     if (this.terrainMesh) {
       this.scene.remove(this.terrainMesh);
@@ -569,6 +1321,20 @@ export class Renderer3D {
       if (this.oceanMesh.material) this.oceanMesh.material.dispose();
       this.oceanMesh = null;
     }
+    for (const m of this.natureMeshes) {
+      this.scene.remove(m);
+      if (m.geometry) m.geometry.dispose();
+      if (m.material) m.material.dispose();
+    }
+    this.natureMeshes = [];
+    for (const d of this.islandDisposables) {
+      if (d && typeof d.dispose === 'function') d.dispose();
+    }
+    this.islandDisposables = [];
+    this.waterNormalTex = null;
+    this.oceanUniforms = null;
+    this.grassUniforms = null;
+
     this.buildIsland(world);
   }
 
@@ -587,12 +1353,36 @@ export class Renderer3D {
       }
       map.clear();
     }
+    if (this.particleInstancedMesh) {
+      this.particleInstancedMesh.count = 0;
+    }
+    if (this.popupPool) {
+      for (const sp of this.popupPool) sp.visible = false;
+    }
     this.hoveredObject = null;
     this.setCameraMode('spirit');
   }
 
-  // 2D座標から3D地形の高さをサンプリング
+  // 2D座標から3D地形の高さを滑らかにサンプリング（サブディバイド地形と完全一致）
   getTerrainHeight(worldX2D, worldY2D, world) {
+    if (this.heightGrid && this.terrainSegsX > 0 && world && world.tiles) {
+      const gx = (worldX2D / (this.terrainWidth * TILE_SIZE)) * this.terrainSegsX;
+      const gz = (worldY2D / (this.terrainHeight * TILE_SIZE)) * this.terrainSegsZ;
+      const ix0 = Math.max(0, Math.min(this.terrainSegsX - 1, Math.floor(gx)));
+      const iz0 = Math.max(0, Math.min(this.terrainSegsZ - 1, Math.floor(gz)));
+      const ix1 = ix0 + 1;
+      const iz1 = iz0 + 1;
+      const fx = Math.max(0, Math.min(1, gx - ix0));
+      const fz = Math.max(0, Math.min(1, gz - iz0));
+      const cols = this.terrainSegsX + 1;
+      const h00 = this.heightGrid[iz0 * cols + ix0];
+      const h10 = this.heightGrid[iz0 * cols + ix1];
+      const h01 = this.heightGrid[iz1 * cols + ix0];
+      const h11 = this.heightGrid[iz1 * cols + ix1];
+      return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
+    }
+
+    if (!world || !world.isValidTile) return 0.5;
     const tx = Math.floor(worldX2D / TILE_SIZE);
     const ty = Math.floor(worldY2D / TILE_SIZE);
     if (!world.isValidTile(tx, ty)) return 0;
@@ -609,88 +1399,108 @@ export class Renderer3D {
     }
   }
 
-  // 昼夜サイクルとライティング更新（24時間連続スムーズ補間＆天体運行）
+  // 昼夜サイクルとライティング・大気・シェーダー更新
   updateLighting(world, dt) {
+    this.currentWorld = world;
     const time = world.timeOfDay;
     const pX = this.player3D.root.position.x;
     const pZ = this.player3D.root.position.z;
 
     const cfg = interpolateDayNightConfig(time);
 
-    // プレイヤーの頭上に天球ドームを追従
     if (this.skyDomeGroup) {
       this.skyDomeGroup.position.set(pX, 0, pZ);
     }
 
-    // 太陽と月の天球軌道（06:00昇る、12:00南中、18:00沈む）
+    // 太陽と月の天球軌道
     const sunAngle = ((time - 6.0) / 24.0) * Math.PI * 2;
-    const orbitRadius = 155;
-    const orbitDepth = 45;
+    const orbitRadius = 165;
+    const orbitDepth = 48;
 
     const sunX = Math.cos(sunAngle) * orbitRadius;
     const sunY = Math.sin(sunAngle) * orbitRadius;
     const sunZ = Math.cos(sunAngle * 0.5) * orbitDepth;
 
-    // 月は太陽の対角（180度反対）
     const moonAngle = sunAngle + Math.PI;
     const moonX = Math.cos(moonAngle) * orbitRadius;
     const moonY = Math.sin(moonAngle) * orbitRadius;
     const moonZ = Math.cos(moonAngle * 0.5) * orbitDepth;
 
-    // 太陽メッシュ更新
+    if (this.skyUniforms) {
+      this.skyUniforms.uZenithColor.value.copy(cfg.zenithColor);
+      this.skyUniforms.uHorizonColor.value.copy(cfg.skyColor);
+      this.skyUniforms.uSunDir.value.set(sunX, sunY, sunZ).normalize();
+      this.skyUniforms.uSunColor.value.copy(cfg.sunColor);
+      this.skyUniforms.uSunGlow.value = Math.max(0.0, Math.min(1.0, (sunY + 15) / 45));
+    }
+
     if (this.sunGroup) {
       this.sunGroup.position.set(sunX, sunY, sunZ);
-      this.sunGroup.lookAt(0, 0, 0);
+      this.sunGroup.lookAt(pX, 0, pZ);
       this.sunMat.color.copy(cfg.sunColor);
       this.sunHaloMat.color.copy(cfg.sunColor);
-      this.sunGroup.visible = (sunY > -12);
+      this.sunGroup.visible = (sunY > -14);
     }
 
-    // 月メッシュ更新
     if (this.moonGroup) {
       this.moonGroup.position.set(moonX, moonY, moonZ);
-      this.moonGroup.lookAt(0, 0, 0);
-      this.moonGroup.visible = (moonY > -12);
+      this.moonGroup.lookAt(pX, 0, pZ);
+      this.moonGroup.visible = (moonY > -14);
     }
 
-    // 星空パーティクル更新（夜空のきらめき効果）
+    // 3D 雲のドリフト & 時間帯色調
+    if (this.clouds && this.cloudMat) {
+      this.cloudMat.color.copy(cfg.cloudColor);
+      this.cloudMat.opacity = 0.85 - cfg.nightFactor * 0.28;
+      for (let i = 0; i < this.clouds.length; i++) {
+        const c = this.clouds[i];
+        c.position.x += c.userData.speed * dt;
+        if (c.position.x > 180) c.position.x = -180;
+      }
+    }
+
     if (this.starMat) {
       const twinkle = Math.sin(performance.now() * 0.003) * 0.06;
       this.starMat.opacity = Math.max(0.0, Math.min(1.0, cfg.starOpacity + twinkle));
       this.starPoints.visible = (this.starMat.opacity > 0.01);
     }
 
-    // 太陽光（DirectionalLight）
-    this.sunLight.position.set(pX + sunX * 0.6, Math.max(2.0, sunY * 0.6), pZ + sunZ * 0.6);
+    // 主太陽光
+    this.sunLight.position.set(pX + sunX * 0.6, Math.max(4.0, sunY * 0.6), pZ + sunZ * 0.6);
     this.sunLight.target.position.set(pX, 0, pZ);
     this.sunLight.target.updateMatrixWorld();
     this.sunLight.color.copy(cfg.sunColor);
     this.sunLight.intensity = cfg.sunIntensity;
-    // 太陽が地平線より上にあり十分な光量がある時のみ影を落とす
-    this.sunLight.castShadow = (sunY > 4.0 && cfg.sunIntensity > 0.15);
+    this.sunLight.castShadow = (!this.isSoftwareGl && sunY > 4.0 && cfg.sunIntensity > 0.15);
 
-    // 月光（DirectionalLight）
-    this.moonLight.position.set(pX + moonX * 0.5, Math.max(20.0, moonY * 0.5), pZ + moonZ * 0.5);
+    // 逆光側のクール・リム／フィルライト
+    if (this.fillLight) {
+      this.fillLight.position.set(pX - sunX * 0.45, 22, pZ - sunZ * 0.45);
+      this.fillLight.target.position.set(pX, 0, pZ);
+      this.fillLight.target.updateMatrixWorld();
+      this.fillLight.intensity = 0.26 * (1 - cfg.nightFactor * 0.5);
+    }
+
+    // 月光
+    this.moonLight.position.set(pX + moonX * 0.5, Math.max(22.0, moonY * 0.5), pZ + moonZ * 0.5);
     this.moonLight.target.position.set(pX, 0, pZ);
     this.moonLight.target.updateMatrixWorld();
     this.moonLight.color.copy(cfg.moonColor);
     this.moonLight.intensity = cfg.moonIntensity;
 
-    // 環境光・半球光
+    // 環境光・半球光・IBL強度
     this.ambientLight.color.copy(cfg.ambientColor);
     this.ambientLight.intensity = cfg.ambientIntensity;
-
     this.hemiLight.color.copy(cfg.hemiSkyColor);
     this.hemiLight.groundColor.copy(cfg.hemiGroundColor);
     this.hemiLight.intensity = cfg.hemiIntensity;
+    this.scene.environmentIntensity = cfg.envIntensity;
 
-    // 空とフォグ
     this.scene.background.copy(cfg.skyColor);
     this.scene.fog.color.copy(cfg.fogColor);
     this.scene.fog.near = cfg.fogNear;
     this.scene.fog.far = cfg.fogFar;
 
-    // 夜間サポートライト（薄暗さと確実な視認性を両立しつつ滑らかにフェード）
     if (this.playerNightLight) {
       this.playerNightLight.intensity = cfg.nightFactor * 0.85;
       this.playerNightLight.color.setHex(0xa8ccf5);
@@ -702,71 +1512,71 @@ export class Renderer3D {
       this.cameraLight.distance = 45;
     }
 
-    // 波のアニメーション
+    // 海面波と法線スクロール & 草の風シェーダー更新
     if (this.oceanMesh) {
-      this.oceanMesh.position.y = 0.05 + Math.sin(performance.now() * 0.0015) * 0.08;
+      this.oceanMesh.position.y = 0.06 + Math.sin(performance.now() * 0.0015) * 0.05;
+    }
+    if (this.oceanUniforms) {
+      this.oceanUniforms.uTime.value += dt;
+    }
+    if (this.waterNormalTex) {
+      this.waterNormalTex.offset.x = (this.waterNormalTex.offset.x + dt * 0.028) % 1;
+      this.waterNormalTex.offset.y = (this.waterNormalTex.offset.y + dt * 0.018) % 1;
+    }
+    if (this.grassUniforms) {
+      this.grassUniforms.uWindTime.value = world.windTime || performance.now() * 0.0015;
     }
   }
 
-  // 二人称（Second-Person）カメラの更新
+  // 二人称（Second-Person）カメラの更新（ゼロアロケーション・指数ダンピング）
   updateSecondPersonCamera(player, allEnemies, allAnimals, dt) {
     const px = player.x * WORLD_SCALE;
     const pz = player.y * WORLD_SCALE;
     const py = this.player3D.root.position.y;
-    const playerTargetPos = new THREE.Vector3(px, py + 1.2, pz);
+    _tmpVec3.set(px, py + 1.2, pz);
 
     if (this.cameraMode === 'creature' && this.cameraTargetEntity) {
-      // 視界ジャックモード：生物（オオカミ、ゾンビ、シカ等）の目線からプレイヤーを見る
       const ent = this.cameraTargetEntity;
       if (ent.hp <= 0) {
-        // 対象が死亡した場合は守護霊視点に戻る
         this.setCameraMode('spirit');
         return;
       }
 
       const ex = ent.x * WORLD_SCALE;
       const ez = ent.y * WORLD_SCALE;
-      const ey = this.getTerrainHeight(ent.x, ent.y, { isValidTile: () => true, getTile: () => BIOMES.GRASS }) + 1.2;
+      const ey = this.getTerrainHeight(ent.x, ent.y, this.currentWorld) + 1.2;
 
-      // 生物の頭・目の位置にカメラを配置
       this.camera.position.set(ex, ey, ez);
-      // プレイヤー「あなた」をじっと見つめる（二人称）
-      this.camera.lookAt(playerTargetPos);
-
-      // 守護霊モデルは非表示
+      this.camera.lookAt(_tmpVec3);
       this.spiritModel.visible = false;
       return;
     }
 
-    // デフォルト二人称モード：守護精霊ナビの目線からプレイヤーを見下ろす・見つめる（守護精霊モデルは非表示）
     this.spiritModel.visible = false;
 
-    // スムーズなズーム
-    this.spiritDistance += (this.targetDistance - this.spiritDistance) * dt * 8.0;
+    const smoothZoom = 1 - Math.exp(-8.0 * dt);
+    this.spiritDistance += (this.targetDistance - this.spiritDistance) * smoothZoom;
 
-    // 守護精霊の位置計算（プレイヤーの周りを旋回）
     const hDist = this.spiritDistance * Math.cos(this.spiritPitch);
     const vDist = this.spiritDistance * Math.sin(this.spiritPitch) + this.spiritHeightOffset;
-
-    // わずかな浮遊ゆらぎ（息づかい）
     const bob = Math.sin(performance.now() * 0.003) * 0.35;
 
-    const targetCamX = px + Math.sin(this.spiritAngle) * hDist;
-    const targetCamY = py + vDist + bob;
-    const targetCamZ = pz + Math.cos(this.spiritAngle) * hDist;
+    _tmpVec3B.set(
+      px + Math.sin(this.spiritAngle) * hDist,
+      py + vDist + bob,
+      pz + Math.cos(this.spiritAngle) * hDist
+    );
 
-    // スムーズなカメラ追従
-    this.camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), dt * 9.0);
-    this.camera.lookAt(playerTargetPos);
+    const smoothCam = 1 - Math.exp(-9.0 * dt);
+    this.camera.position.lerp(_tmpVec3B, smoothCam);
+    this.camera.lookAt(_tmpVec3);
   }
 
   // 二人称カメラモード切替（[V]キー押下時など）
   toggleCameraMode(allEnemies, allAnimals, player) {
     if (this.cameraMode === 'spirit') {
-      // 近くにいる敵や動物を探索して視界ジャック
       const candidates = [...allEnemies, ...allAnimals].filter(e => e.hp > 0);
       if (candidates.length > 0) {
-        // 最もプレイヤーに近い生物を選択
         candidates.sort((a, b) => {
           const da = Math.hypot(a.x - player.x, a.y - player.y);
           const db = Math.hypot(b.x - player.x, b.y - player.y);
@@ -787,7 +1597,6 @@ export class Renderer3D {
       }
     }
 
-    // 守護精霊視点に戻る
     this.cameraMode = 'spirit';
     this.cameraTargetEntity = null;
     this.cameraTargetName = '守護精霊 ナビ (Guardian Spirit)';
@@ -805,26 +1614,18 @@ export class Renderer3D {
   // プレイヤー 3D のアニメーションと同期
   updatePlayer(player, world, dt) {
     const root = this.player3D.root;
-    const body = this.player3D.bodyGroup;
 
-    // 位置
     const px = player.x * WORLD_SCALE;
     const pz = player.y * WORLD_SCALE;
     const py = this.getTerrainHeight(player.x, player.y, world);
     root.position.set(px, py, pz);
-
-    // 向き（角度）
-    // player.angle は2Dのマウス方向角
-    // 3Dでは Y軸周りの回転
     root.rotation.y = -player.angle + Math.PI / 2;
 
-    // 手持ちアイテムメッシュの更新
     const held = player.getHeldItem();
     const heldId = held ? held.id : null;
 
     if (this.player3D.currentHeldId !== heldId) {
       this.player3D.currentHeldId = heldId;
-      // 既存ツールを削除
       while (this.player3D.toolSlot.children.length > 0) {
         this.player3D.toolSlot.remove(this.player3D.toolSlot.children[0]);
       }
@@ -834,18 +1635,15 @@ export class Renderer3D {
       }
     }
 
-    // 松明ダイナミックライト
     if (heldId === 'torch') {
       this.player3D.torchLight.intensity = 2.0 + Math.sin(performance.now() * 0.009) * 0.3;
     } else {
       this.player3D.torchLight.intensity = 0;
     }
 
-    // アイドル時の呼吸
     const breath = Math.sin(performance.now() * 0.003) * 0.02;
     this.player3D.bodyGroup.position.y = breath;
 
-    // 歩行アニメーション
     if (player.isMoving) {
       player.walkAnimTime += dt * 10;
       const swing = Math.sin(player.walkAnimTime) * 0.6;
@@ -871,22 +1669,20 @@ export class Renderer3D {
       }
     }
 
-    // 攻撃・スイングアニメーション
     if (player.isAttacking) {
-      const progress = player.swingProgress; // 0 -> 1
+      const progress = player.swingProgress;
       const armAngle = -Math.sin(progress * Math.PI) * 1.6;
       this.player3D.rightArm.rotation.x = armAngle;
     } else if (player.isFishing) {
-      // 釣り竿を構えるポーズ
       this.player3D.rightArm.rotation.x = -0.85 + Math.sin(performance.now() * 0.004) * 0.04;
     }
   }
 
-  // 自然リソースの 3D メッシュ同期
+  // 自然リソースの 3D メッシュ同期（風揺れ・木冠アニメーション付き）
   syncResources(resources, world, dt) {
+    this.currentWorld = world;
     const currentIds = new Set(resources.map(r => r.id));
 
-    // 破壊されたリソースの削除
     for (const [id, mesh] of this.resourceMeshes.entries()) {
       if (!currentIds.has(id)) {
         this.scene.remove(mesh);
@@ -894,7 +1690,8 @@ export class Renderer3D {
       }
     }
 
-    // リソースの更新と新規追加
+    const wind = world.windTime || performance.now() * 0.0015;
+
     for (const res of resources) {
       let mesh = this.resourceMeshes.get(res.id);
       if (!mesh) {
@@ -912,20 +1709,25 @@ export class Renderer3D {
         const rz = res.y * WORLD_SCALE;
         const ry = this.getTerrainHeight(res.x, res.y, world);
         mesh.position.set(rx, ry, rz);
-        mesh.userData = { id: res.id, type: res.type, entity: res };
+        Object.assign(mesh.userData, { id: res.id, type: res.type, entity: res });
 
         this.scene.add(mesh);
         this.resourceMeshes.set(res.id, mesh);
       }
 
-      // 被攻撃時のシェイク
       if (res.shake > 0) {
         mesh.rotation.z = Math.sin(performance.now() * 0.05) * 0.15;
       } else {
         mesh.rotation.z = 0;
       }
 
-      // ベリーの再実り同期
+      // 木の葉冠の自然な風揺れ
+      if (res.type === 'tree' && mesh.userData.canopyGroup) {
+        const swayPhase = wind * 1.4 + (res.swayOffset || res.seed || res.x * 0.05);
+        mesh.userData.canopyGroup.rotation.z = Math.sin(swayPhase) * 0.045;
+        mesh.userData.canopyGroup.rotation.x = Math.cos(swayPhase * 0.75) * 0.03;
+      }
+
       if (res.type === 'berry_bush' && mesh.berriesGroup) {
         mesh.berriesGroup.visible = res.hasBerries;
       }
@@ -934,7 +1736,6 @@ export class Renderer3D {
 
   // 建築物の 3D メッシュ同期
   syncBuildings(buildings, world, dt) {
-    // 建築物の一意キー
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
       b._uniqueId = b._uniqueId || `b_${b.type}_${b.x}_${b.y}`;
@@ -958,7 +1759,7 @@ export class Renderer3D {
         const by = this.getTerrainHeight(b.x, b.y, world);
         mesh.position.set(bx, by, bz);
         mesh.rotation.y = b.rotation || 0;
-        mesh.userData = { type: b.type, entity: b };
+        Object.assign(mesh.userData, { type: b.type, entity: b });
 
         this.scene.add(mesh);
         this.buildingMeshes.set(b._uniqueId, mesh);
@@ -966,25 +1767,25 @@ export class Renderer3D {
         mesh.rotation.y = b.rotation || 0;
       }
 
-      // 炎のアニメーションと光のゆらめき
       if (mesh.fireMesh) {
-        mesh.fireMesh.scale.y = 0.85 + Math.sin(performance.now() * 0.012 + b.x) * 0.25;
+        const pulse = Math.sin(performance.now() * 0.012 + b.x);
+        mesh.fireMesh.scale.y = 0.85 + pulse * 0.25;
+        mesh.fireMesh.scale.x = 0.94 + Math.cos(performance.now() * 0.014 + b.y) * 0.1;
+        mesh.fireMesh.scale.z = mesh.fireMesh.scale.x;
       }
       if (mesh.light) {
-        mesh.light.intensity = (b.type === 'campfire' ? 2.5 : 1.8) + Math.sin(performance.now() * 0.01 + b.y) * 0.4;
+        mesh.light.intensity = (b.type === 'campfire' ? 2.6 : 1.9) + Math.sin(performance.now() * 0.01 + b.y) * 0.45;
       }
 
-      // ドア開閉
       if (b.type === 'door' && mesh.doorPivot) {
         const targetRot = b.isOpen ? Math.PI / 2 : 0;
-        mesh.doorPivot.rotation.y += (targetRot - mesh.doorPivot.rotation.y) * dt * 10;
+        mesh.doorPivot.rotation.y += (targetRot - mesh.doorPivot.rotation.y) * Math.min(1, dt * 10);
       }
 
-      // チェスト開閉
       if (b.type === 'chest' && mesh.lidPivot) {
         const isOpen = b._isOpenedModal;
         const targetRot = isOpen ? -Math.PI / 2.2 : 0;
-        mesh.lidPivot.rotation.x += (targetRot - mesh.lidPivot.rotation.x) * dt * 10;
+        mesh.lidPivot.rotation.x += (targetRot - mesh.lidPivot.rotation.x) * Math.min(1, dt * 10);
       }
 
       if (b.type === 'farmland') {
@@ -993,7 +1794,7 @@ export class Renderer3D {
     }
   }
 
-  // 動物の 3D メッシュ同期
+  // 動物の 3D メッシュ同期（シカの4足歩行＋ウサギの跳躍アニメーション）
   syncAnimals(animals, world, dt) {
     for (let i = 0; i < animals.length; i++) {
       animals[i]._uniqueId = animals[i]._uniqueId || `a_${animals[i].type}_${i}_${animals[i].spawnTime || performance.now()}`;
@@ -1011,7 +1812,7 @@ export class Renderer3D {
       let mesh = this.animalMeshes.get(a._uniqueId);
       if (!mesh) {
         mesh = createAnimalModel(a.type);
-        mesh.userData = { type: a.type, entity: a };
+        Object.assign(mesh.userData, { type: a.type, entity: a, walkPhase: Math.random() * 6 });
         this.scene.add(mesh);
         this.animalMeshes.set(a._uniqueId, mesh);
       }
@@ -1023,14 +1824,32 @@ export class Renderer3D {
       const aAngle = (typeof a.angle === 'number' && !isNaN(a.angle)) ? a.angle : (a.facing < 0 ? Math.PI : 0);
       mesh.rotation.y = -aAngle + Math.PI / 2;
 
-      // ウサギのホッピング
-      if (a.type === 'rabbit' && a.isMoving) {
-        mesh.position.y += Math.abs(Math.sin(performance.now() * 0.01)) * 0.35;
+      if (a.type === 'rabbit') {
+        if (a.isMoving) {
+          mesh.userData.walkPhase += dt * 12;
+          const hop = Math.abs(Math.sin(mesh.userData.walkPhase));
+          mesh.position.y += hop * 0.36;
+          mesh.rotation.x = Math.cos(mesh.userData.walkPhase) * 0.16;
+        } else {
+          mesh.rotation.x *= 0.85;
+        }
+      } else if (a.type === 'deer' && mesh.userData.legs && mesh.userData.legs.length >= 4) {
+        const legs = mesh.userData.legs;
+        if (a.isMoving) {
+          mesh.userData.walkPhase += dt * 10;
+          const swing = Math.sin(mesh.userData.walkPhase) * 0.52;
+          legs[0].rotation.x = swing;
+          legs[1].rotation.x = -swing;
+          legs[2].rotation.x = -swing;
+          legs[3].rotation.x = swing;
+        } else {
+          for (let l = 0; l < legs.length; l++) legs[l].rotation.x *= 0.85;
+        }
       }
     }
   }
 
-  // 敵モンスターの 3D メッシュ同期
+  // 敵モンスターの 3D メッシュ同期（四肢歩行・ゾンビ腕揺れ）
   syncEnemies(enemies, world, dt) {
     for (let i = 0; i < enemies.length; i++) {
       enemies[i]._uniqueId = enemies[i]._uniqueId || `e_${enemies[i].type}_${i}_${enemies[i].spawnTime || performance.now()}`;
@@ -1048,7 +1867,13 @@ export class Renderer3D {
       let mesh = this.enemyMeshes.get(e._uniqueId);
       if (!mesh) {
         mesh = createEnemyModel(e.type);
-        mesh.userData = { type: e.type, entity: e, ...mesh.userData };
+        Object.assign(mesh.userData, {
+          type: e.type,
+          entity: e,
+          prevX: e.x,
+          prevY: e.y,
+          walkPhase: Math.random() * 6
+        });
         this.scene.add(mesh);
         this.enemyMeshes.set(e._uniqueId, mesh);
       }
@@ -1058,10 +1883,39 @@ export class Renderer3D {
       const ey = this.getTerrainHeight(e.x, e.y, world);
       mesh.position.set(ex, ey, ez);
 
+      const movedDist = Math.hypot(e.x - (mesh.userData.prevX ?? e.x), e.y - (mesh.userData.prevY ?? e.y));
+      mesh.userData.prevX = e.x;
+      mesh.userData.prevY = e.y;
+      const isMoving = movedDist > 0.08;
+
       const eAngle = (typeof e.angle === 'number' && !isNaN(e.angle)) ? e.angle : (e.facing < 0 ? Math.PI : 0);
       mesh.rotation.y = -eAngle + Math.PI / 2;
 
-      // 敵の頭上HPバー同期（カメラに正対させるビルボード処理）
+      if (mesh.userData.legs && mesh.userData.legs.length >= 2) {
+        const legs = mesh.userData.legs;
+        if (isMoving) {
+          mesh.userData.walkPhase += dt * (e.type === 'wolf' ? 14 : 7.5);
+          const swing = Math.sin(mesh.userData.walkPhase) * (e.type === 'wolf' ? 0.58 : 0.45);
+          if (e.type === 'wolf' && legs.length >= 4) {
+            legs[0].rotation.x = swing;
+            legs[1].rotation.x = -swing;
+            legs[2].rotation.x = -swing;
+            legs[3].rotation.x = swing;
+          } else {
+            legs[0].rotation.x = swing;
+            legs[1].rotation.x = -swing;
+          }
+        } else {
+          for (let l = 0; l < legs.length; l++) legs[l].rotation.x *= 0.85;
+        }
+      }
+
+      if (e.type === 'zombie' && mesh.userData.arms && mesh.userData.arms.length >= 2) {
+        const sway = Math.sin((mesh.userData.walkPhase || 0) * 0.8 + performance.now() * 0.002) * 0.14;
+        mesh.userData.arms[0].rotation.x = sway;
+        mesh.userData.arms[1].rotation.x = -sway;
+      }
+
       if (mesh.userData.hpBarGroup) {
         mesh.userData.hpBarGroup.quaternion.copy(this.camera.quaternion);
       }
@@ -1071,7 +1925,6 @@ export class Renderer3D {
         mesh.userData.hpBarFill.position.x = -(1.14 * (1.0 - hpRatio)) / 2;
       }
 
-      // 被ダメージ時のシェイク
       if (e.hitShake > 0) {
         mesh.position.y = ey + 0.12;
         mesh.position.x = ex + (Math.random() - 0.5) * 0.2;
@@ -1097,7 +1950,7 @@ export class Renderer3D {
       let mesh = this.droppedItemMeshes.get(d._uniqueId);
       if (!mesh) {
         mesh = createDroppedItemModel(d.itemId);
-        mesh.userData = { itemId: d.itemId, entity: d };
+        Object.assign(mesh.userData, { itemId: d.itemId, entity: d });
         this.scene.add(mesh);
         this.droppedItemMeshes.set(d._uniqueId, mesh);
       }
@@ -1107,6 +1960,103 @@ export class Renderer3D {
       const dy = this.getTerrainHeight(d.x, d.y, world) + 0.45 + Math.sin(d.floatTimer) * 0.12;
       mesh.position.set(dx, dy, dz);
       mesh.rotation.y += dt * 2.5;
+    }
+  }
+
+  // 3D パーティクル（焚き火火の粉、水滴、土煙、収穫スパークル）の同期
+  syncParticles(particles, world) {
+    if (!this.particleInstancedMesh) return;
+    const count = Math.min(particles.length, this.maxParticles);
+    this.particleInstancedMesh.count = count;
+    if (count === 0) return;
+
+    _tmpQuat.identity();
+    for (let i = 0; i < count; i++) {
+      const p = particles[i];
+      const lifeRatio = Math.max(0.05, Math.min(1, p.life / (p.maxLife || 1)));
+      const px = p.x * WORLD_SCALE;
+      const pz = p.y * WORLD_SCALE;
+      const groundH = this.getTerrainHeight(p.x, p.y, world);
+      const lift = 0.42 + (1 - lifeRatio) * 1.15;
+      const s = ((p.size || 2.5) / 2.5) * lifeRatio;
+
+      _tmpVec3.set(px, groundH + lift, pz);
+      _tmpScale.set(s, s, s);
+      _tmpMat4.compose(_tmpVec3, _tmpQuat, _tmpScale);
+      this.particleInstancedMesh.setMatrixAt(i, _tmpMat4);
+
+      _tmpInstColor.set(p.color || '#ffffff');
+      this.particleInstancedMesh.setColorAt(i, _tmpInstColor);
+    }
+    this.particleInstancedMesh.instanceMatrix.needsUpdate = true;
+    if (this.particleInstancedMesh.instanceColor) {
+      this.particleInstancedMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // 環境パーティクル（昼：光塵・花粉 / 夜：きらめくホタル）
+  updateAmbientParticles(world, player, dt) {
+    if (!this.ambientInstancedMesh || !player) return;
+    const isNight = world && world.isNight ? world.isNight() : false;
+    const now = performance.now() * 0.001;
+    const px = player.x * WORLD_SCALE;
+    const pz = player.y * WORLD_SCALE;
+    const baseY = this.getTerrainHeight(player.x, player.y, world);
+
+    _tmpQuat.identity();
+    for (let i = 0; i < this.maxAmbient; i++) {
+      const seed = this.ambientSeeds[i];
+      seed.angle += dt * 0.14 * seed.speed;
+      const x = px + Math.cos(seed.angle) * seed.dist;
+      const z = pz + Math.sin(seed.angle) * seed.dist;
+      const y = baseY + seed.height + Math.sin(now * 1.4 * seed.speed + seed.phase) * 0.55;
+      const pulse = 0.55 + 0.45 * Math.sin(now * (isNight ? 3.4 : 1.6) + seed.phase);
+      const s = seed.scale * pulse * (isNight ? 1.1 : 0.72);
+
+      _tmpVec3.set(x, y, z);
+      _tmpScale.set(s, s, s);
+      _tmpMat4.compose(_tmpVec3, _tmpQuat, _tmpScale);
+      this.ambientInstancedMesh.setMatrixAt(i, _tmpMat4);
+
+      if (isNight) {
+        _tmpInstColor.setHex(i % 3 === 0 ? 0xa3e635 : 0xfde047);
+      } else {
+        _tmpInstColor.setHex(i % 2 === 0 ? 0xfffbeb : 0xd9f99d);
+      }
+      this.ambientInstancedMesh.setColorAt(i, _tmpInstColor);
+    }
+    this.ambientInstancedMesh.instanceMatrix.needsUpdate = true;
+    if (this.ambientInstancedMesh.instanceColor) {
+      this.ambientInstancedMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // 3D ポップアップテキスト（ダメージ・獲得アイテム・水やり表示）
+  syncPopups(popups, world) {
+    if (!this.popupPool) return;
+    const count = Math.min(popups.length, this.popupPool.length);
+
+    for (let i = 0; i < this.popupPool.length; i++) {
+      const sprite = this.popupPool[i];
+      if (i >= count) {
+        sprite.visible = false;
+        continue;
+      }
+      const p = popups[i];
+      const lifeRatio = Math.max(0, Math.min(1, p.life / (p.maxLife || 0.85)));
+      const tex = this.getPopupTexture(p.text, p.color);
+      if (sprite.material.map !== tex) {
+        sprite.material.map = tex;
+        sprite.material.needsUpdate = true;
+      }
+      sprite.material.opacity = Math.min(1, lifeRatio * 1.6);
+
+      const x3 = p.x * WORLD_SCALE;
+      const z3 = p.y * WORLD_SCALE;
+      const groundH = this.getTerrainHeight(p.x, p.y, world);
+      sprite.position.set(x3, groundH + 2.0 + (1 - lifeRatio) * 1.25, z3);
+      sprite.scale.set(3.2, 0.8, 1);
+      sprite.visible = true;
     }
   }
 
@@ -1132,7 +2082,6 @@ export class Renderer3D {
       }
     }
 
-    // オブジェクトホバー検出
     const interactiveObjects = [
       ...Array.from(this.resourceMeshes.values()),
       ...Array.from(this.buildingMeshes.values()),
@@ -1170,7 +2119,6 @@ export class Renderer3D {
         this.previewGroup.remove(this.previewGroup.children[0]);
       }
       const model = createBuildingModel(placeType);
-      // 半透明化
       model.traverse(child => {
         if (child.isMesh) {
           child.material = child.material.clone();
@@ -1210,7 +2158,7 @@ export class Renderer3D {
     this.scene.add(this.fishingLine);
   }
 
-  // 釣りの3Dビジュアル更新
+  // 釣りの3Dビジュアル更新（ゼロアロケーション）
   updateFishingVisuals(fishingState) {
     if (!this.fishingBobber || !this.fishingLine) return;
 
@@ -1225,7 +2173,7 @@ export class Renderer3D {
     const now = performance.now();
     const isBiting = fishingState.state === 'biting';
 
-    const waveY = 0.05 + Math.sin(now * 0.0015) * 0.08;
+    const waveY = 0.06 + Math.sin(now * 0.0015) * 0.05;
     const bobOffset = isBiting
       ? -0.22 + Math.sin(now * 0.035) * 0.14
       : Math.sin(now * 0.005) * 0.05;
@@ -1245,31 +2193,28 @@ export class Renderer3D {
       this.fishingBobber.userData.alertMarker.position.y = 0.78 + Math.sin(now * 0.02) * 0.12;
     }
 
-    // 竿先から浮きまでの釣り糸を更新
-    const startPos = new THREE.Vector3();
     const toolMesh = this.player3D.toolSlot.children[0];
     if (toolMesh && toolMesh.userData && toolMesh.userData.rodTip) {
-      toolMesh.userData.rodTip.getWorldPosition(startPos);
+      toolMesh.userData.rodTip.getWorldPosition(_tmpVec3);
     } else {
-      this.player3D.toolSlot.getWorldPosition(startPos);
+      this.player3D.toolSlot.getWorldPosition(_tmpVec3);
     }
 
-    const endPos = new THREE.Vector3(bx, waveY + bobOffset + 0.16, bz);
-    const midPos = new THREE.Vector3(
-      (startPos.x + endPos.x) * 0.5,
-      Math.min(startPos.y, endPos.y) + (isBiting ? 0.05 : 0.35),
-      (startPos.z + endPos.z) * 0.5
+    _tmpVec3B.set(bx, waveY + bobOffset + 0.16, bz);
+    _tmpVec3C.set(
+      (_tmpVec3.x + _tmpVec3B.x) * 0.5,
+      Math.min(_tmpVec3.y, _tmpVec3B.y) + (isBiting ? 0.05 : 0.35),
+      (_tmpVec3.z + _tmpVec3B.z) * 0.5
     );
 
     const posAttr = this.fishingLine.geometry.getAttribute('position');
-    posAttr.setXYZ(0, startPos.x, startPos.y, startPos.z);
-    posAttr.setXYZ(1, midPos.x, midPos.y, midPos.z);
-    posAttr.setXYZ(2, endPos.x, endPos.y, endPos.z);
+    posAttr.setXYZ(0, _tmpVec3.x, _tmpVec3.y, _tmpVec3.z);
+    posAttr.setXYZ(1, _tmpVec3C.x, _tmpVec3C.y, _tmpVec3C.z);
+    posAttr.setXYZ(2, _tmpVec3B.x, _tmpVec3B.y, _tmpVec3B.z);
     posAttr.needsUpdate = true;
     this.fishingLine.visible = true;
   }
 
-  // レンダリング実行
   render() {
     this.renderer.render(this.scene, this.camera);
   }
