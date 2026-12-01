@@ -13,7 +13,7 @@ import {
   createDroppedItemModel,
   createFishingBobberModel,
   createWildCropModel
-} from './models3d.js?v=20261201_features';
+} from './models3d.js';
 import { TILE_SIZE, BIOMES } from './world.js';
 import { ITEMS } from './items.js';
 
@@ -555,6 +555,42 @@ export class Renderer3D {
     this.scene.add(this.oceanMesh);
   }
 
+  // セーブデータのロード時などに3D地形・海面を再構築
+  rebuildIsland(world) {
+    if (this.terrainMesh) {
+      this.scene.remove(this.terrainMesh);
+      if (this.terrainMesh.geometry) this.terrainMesh.geometry.dispose();
+      if (this.terrainMesh.material) this.terrainMesh.material.dispose();
+      this.terrainMesh = null;
+    }
+    if (this.oceanMesh) {
+      this.scene.remove(this.oceanMesh);
+      if (this.oceanMesh.geometry) this.oceanMesh.geometry.dispose();
+      if (this.oceanMesh.material) this.oceanMesh.material.dispose();
+      this.oceanMesh = null;
+    }
+    this.buildIsland(world);
+  }
+
+  // エンティティメッシュを一括クリア（ロード／ニューゲーム用）
+  clearAllEntityMeshes() {
+    const maps = [
+      this.resourceMeshes,
+      this.buildingMeshes,
+      this.animalMeshes,
+      this.enemyMeshes,
+      this.droppedItemMeshes
+    ];
+    for (const map of maps) {
+      for (const mesh of map.values()) {
+        this.scene.remove(mesh);
+      }
+      map.clear();
+    }
+    this.hoveredObject = null;
+    this.setCameraMode('spirit');
+  }
+
   // 2D座標から3D地形の高さをサンプリング
   getTerrainHeight(worldX2D, worldY2D, world) {
     const tx = Math.floor(worldX2D / TILE_SIZE);
@@ -921,10 +957,13 @@ export class Renderer3D {
         const bz = b.y * WORLD_SCALE;
         const by = this.getTerrainHeight(b.x, b.y, world);
         mesh.position.set(bx, by, bz);
+        mesh.rotation.y = b.rotation || 0;
         mesh.userData = { type: b.type, entity: b };
 
         this.scene.add(mesh);
         this.buildingMeshes.set(b._uniqueId, mesh);
+      } else {
+        mesh.rotation.y = b.rotation || 0;
       }
 
       // 炎のアニメーションと光のゆらめき
@@ -1114,21 +1153,23 @@ export class Renderer3D {
   }
 
   // 建築設置プレビューの更新
-  updatePlacementPreview(selectedItem, canPlace) {
-    if (!selectedItem || !selectedItem.buildType || !this.hasGroundIntersection) {
+  updatePlacementPreview(selectedItem, canPlace, rotation = 0) {
+    const placeType = selectedItem ? (selectedItem.placeType || selectedItem.buildType) : null;
+    if (!selectedItem || !placeType || !this.hasGroundIntersection) {
       this.previewGroup.visible = false;
       return;
     }
 
     this.previewGroup.visible = true;
     this.previewGroup.position.copy(this.groundIntersection);
+    this.previewGroup.rotation.y = rotation;
 
-    if (this.currentPreviewType !== selectedItem.buildType) {
-      this.currentPreviewType = selectedItem.buildType;
+    if (this.currentPreviewType !== placeType) {
+      this.currentPreviewType = placeType;
       while (this.previewGroup.children.length > 0) {
         this.previewGroup.remove(this.previewGroup.children[0]);
       }
-      const model = createBuildingModel(selectedItem.buildType);
+      const model = createBuildingModel(placeType);
       // 半透明化
       model.traverse(child => {
         if (child.isMesh) {
@@ -1139,6 +1180,16 @@ export class Renderer3D {
       });
       this.previewGroup.add(model);
     }
+
+    this.previewGroup.traverse(child => {
+      if (child.isMesh && child.material) {
+        child.material.opacity = canPlace ? 0.58 : 0.35;
+        if (child.material.emissive) {
+          child.material.emissive.setHex(canPlace ? 0x0ea5e9 : 0xef4444);
+          child.material.emissiveIntensity = canPlace ? 0.18 : 0.45;
+        }
+      }
+    });
   }
 
   // 釣りの3D浮き＆釣り糸の初期化

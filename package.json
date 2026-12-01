@@ -4,6 +4,8 @@
   "description": "ブラウザで遊べる本格サバイバルクラフトゲーム",
   "type": "module",
   "scripts": {
+    "dev": "node server.js",
+    "build": "node --check server.js",
     "start": "node server.js"
   },
   "keywords": [

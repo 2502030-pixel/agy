@@ -1,11 +1,11 @@
 // 二人称（Second-Person）3D サバイバルクラフト メインゲームエンジン
-import { World, TILE_SIZE } from './world.js?v=20261201_features';
-import { Player } from './player.js?v=20261201_features';
-import { Building, Animal, Enemy, DroppedItem, Particle, PopupText } from './entities.js?v=20261201_features';
-import { ITEMS, RECIPES } from './items.js?v=20261201_features';
-import { sound } from './audio.js?v=20261201_features';
-import { Renderer3D, WORLD_SCALE } from './renderer3d.js?v=20261201_features';
-import { TouchControls } from './touchControls.js?v=20261201_features';
+import { World, TILE_SIZE } from './world.js';
+import { Player } from './player.js';
+import { Building, Animal, Enemy, DroppedItem, Particle, PopupText } from './entities.js';
+import { ITEMS, RECIPES } from './items.js';
+import { sound } from './audio.js';
+import { Renderer3D, WORLD_SCALE } from './renderer3d.js';
+import { TouchControls } from './touchControls.js';
 import * as THREE from './vendor/three.module.js';
 
 class Game {
@@ -130,21 +130,22 @@ class Game {
     this.dragState = null;
     this._suppressNextClick = false;
 
+    this.SAVE_KEY = 'island_survival_save_v1';
+    this.AUTOSAVE_KEY = 'island_survival_autosave_v1';
+    this.saveModal = document.getElementById('save-modal');
+    this.sleepOverlay = document.getElementById('sleep-fade-overlay');
+
     this.enemySpawnTimer = 0;
     this.animalSpawnTimer = 0;
     this.hudUpdateTimer = 0;
+    this.autoSaveTimer = 0;
+    this.lastTrampleAlertTime = 0;
+    this.isSleeping = false;
 
     this.init();
   }
 
-  init() {
-    // ワールド生成
-    this.world.generate();
-
-    // 島の 3D メッシュ構築
-    this.renderer3d.buildIsland(this.world);
-
-    // プレイヤー初期スポーン位置（平原または森林の陸地）
+  findSafeSpawnPoint() {
     let spawnX = (this.world.width * TILE_SIZE) / 2;
     let spawnY = (this.world.height * TILE_SIZE) / 2;
     for (let r = 0; r < 35; r++) {
@@ -165,8 +166,19 @@ class Game {
       }
       if (found) break;
     }
+    return { x: spawnX, y: spawnY };
+  }
 
-    this.player = new Player(spawnX, spawnY);
+  init() {
+    // ワールド生成
+    this.world.generate();
+
+    // 島の 3D メッシュ構築
+    this.renderer3d.buildIsland(this.world);
+
+    // プレイヤー初期スポーン位置（平原または森林の陸地）
+    const spawn = this.findSafeSpawnPoint();
+    this.player = new Player(spawn.x, spawn.y);
 
     // 野生動物のスポーン
     for (let i = 0; i < 16; i++) {
@@ -177,6 +189,12 @@ class Game {
     this.setupUIEvents();
     this.renderHotbarUI();
 
+    if (this.hasAnySaveData()) {
+      setTimeout(() => {
+        this.showToast('💾 前回のセーブデータが見つかりました（右上の💾からロード可能）');
+      }, 600);
+    }
+
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this.gameLoop(t));
   }
@@ -186,6 +204,15 @@ class Game {
       sound.init();
       this.input.keys[e.code] = true;
 
+      // クイックセーブ [Ctrl+S]
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+        e.preventDefault();
+        if (!this.player.isDead) {
+          this.saveGame(false);
+        }
+        return;
+      }
+
       // 二人称視界ジャック切替 [V]
       if (e.code === 'KeyV') {
         this.toggleVisionJack();
@@ -193,7 +220,9 @@ class Game {
 
       // インベントリ開閉 [E]
       if (e.code === 'KeyE') {
-        if (this.cookingModal && !this.cookingModal.classList.contains('hidden')) {
+        if (this.saveModal && !this.saveModal.classList.contains('hidden')) {
+          this.closeSaveModal();
+        } else if (this.cookingModal && !this.cookingModal.classList.contains('hidden')) {
           this.closeCookingModal();
         } else if (!this.chestModal.classList.contains('hidden')) {
           this.closeChest();
@@ -203,7 +232,9 @@ class Game {
       }
 
       if (e.code === 'Escape') {
-        if (this.cookingModal && !this.cookingModal.classList.contains('hidden')) {
+        if (this.saveModal && !this.saveModal.classList.contains('hidden')) {
+          this.closeSaveModal();
+        } else if (this.cookingModal && !this.cookingModal.classList.contains('hidden')) {
           this.closeCookingModal();
         } else if (!this.chestModal.classList.contains('hidden')) {
           this.closeChest();
@@ -286,8 +317,8 @@ class Game {
       if (this.player.isDead) return;
 
       if (e.button === 0) {
-        // 左クリック：採掘・伐採・攻撃・操作
-        this.handleLeftClick();
+        // 左クリック：採掘・伐採・攻撃・操作（Shift+左クリックで建築解体）
+        this.handleLeftClick(e.shiftKey);
       } else if (e.button === 2) {
         // 右クリック：カメラドラッグ開始またはアイテム設置/使用
         this.isRightDragging = true;
@@ -339,12 +370,149 @@ class Game {
     this.showToast(`👁️ 二人称リンク: ${res.name} の視界`);
   }
 
+  getPlacementRotation(placeType) {
+    if (!['fence', 'wall', 'door', 'bed'].includes(placeType)) return 0;
+    return Math.abs(Math.cos(this.player.angle)) > Math.abs(Math.sin(this.player.angle)) ? Math.PI / 2 : 0;
+  }
+
+  canPlaceBuildingAt(placeX, placeY, placeType) {
+    const dist = Math.hypot(placeX - this.player.x, placeY - this.player.y);
+    if (dist >= 180 || !this.world.isWalkable(placeX, placeY)) return false;
+
+    const minSpacing = (placeType === 'fence' || placeType === 'wall' || placeType === 'door') ? 32 : 36;
+    for (let i = 0; i < this.entities.buildings.length; i++) {
+      const b = this.entities.buildings[i];
+      if (Math.hypot(placeX - b.x, placeY - b.y) < Math.max(b.radius + 14, minSpacing)) {
+        return false;
+      }
+    }
+
+    if (this.world.resources) {
+      for (let i = 0; i < this.world.resources.length; i++) {
+        const res = this.world.resources[i];
+        if (res.hp <= 0) continue;
+        if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock') {
+          const resRadius = res.type === 'tree' ? 16 : 18;
+          if (Math.hypot(placeX - res.x, placeY - res.y) < resRadius + 16) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  waterFarmland(building) {
+    building.watered = true;
+    building.waterTimer = 60;
+    sound.splash();
+    for (let i = 0; i < 10; i++) {
+      this.entities.particles.push(new Particle(
+        building.x + (Math.random() - 0.5) * 28,
+        building.y + (Math.random() - 0.5) * 28,
+        (Math.random() - 0.5) * 45,
+        -22 - Math.random() * 25,
+        i % 2 === 0 ? '#38bdf8' : '#7dd3fc',
+        0.65,
+        2.8
+      ));
+    }
+    this.entities.popups.push(new PopupText('💧 水やり！', building.x, building.y - 10, '#38bdf8'));
+    this.showToast(building.cropId ? '💧 作物に水やりしました（成長2.5倍）' : '💧 畑に水を撒きました');
+  }
+
+  plantSeedOnFarmland(building, def) {
+    building.cropId = def.cropType;
+    building.growth = 0;
+    building.stage = 0;
+    this.player.removeItem(this.player.selectedSlot, 1);
+    sound.pickup();
+    for (let i = 0; i < 8; i++) {
+      this.entities.particles.push(new Particle(
+        building.x + (Math.random() - 0.5) * 24,
+        building.y + (Math.random() - 0.5) * 24,
+        (Math.random() - 0.5) * 35,
+        -18 - Math.random() * 22,
+        i % 2 === 0 ? '#a3e635' : '#854d0e',
+        0.6,
+        2.6
+      ));
+    }
+    const cropName = ITEMS[def.cropType] ? ITEMS[def.cropType].name : def.cropType;
+    this.entities.popups.push(new PopupText(`🌱 ${cropName}を種まき!`, building.x, building.y - 10, '#a3e635'));
+    this.showToast(`🌱 ${cropName}の種をまきました`);
+    this.renderHotbarUI();
+  }
+
+  dismantleBuilding(building) {
+    if (building.type === 'chest' && building.chestItems && building.chestItems.some(slot => slot !== null)) {
+      this.showToast('⚠️ 中身が空のチェストのみ解体できます');
+      return;
+    }
+
+    const idx = this.entities.buildings.indexOf(building);
+    if (idx === -1) return;
+    this.entities.buildings.splice(idx, 1);
+
+    const BUILDING_TO_ITEM = {
+      fence: 'wooden_fence',
+      wall: 'wooden_wall',
+      door: 'wooden_door',
+      bed: 'bed',
+      workbench: 'workbench',
+      campfire: 'campfire',
+      torch: 'torch',
+      chest: 'chest'
+    };
+
+    const returnItemId = BUILDING_TO_ITEM[building.type];
+    sound.build();
+    this.triggerScreenShake(3);
+
+    if (returnItemId && ITEMS[returnItemId]) {
+      const added = this.player.addItem(returnItemId, 1);
+      if (added <= 0) {
+        this.entities.droppedItems.push(new DroppedItem(returnItemId, 1, building.x, building.y));
+      }
+      this.showToast(`🔧 ${ITEMS[returnItemId].name} を解体して回収しました`);
+    } else if (building.type === 'farmland') {
+      if (building.cropId && building.stage >= 3) {
+        this.entities.droppedItems.push(new DroppedItem(building.cropId, 2, building.x, building.y));
+      }
+      this.showToast('🌱 畑を撤去しました');
+    }
+    this.renderHotbarUI();
+  }
+
   // 左クリックによるインタラクション・攻撃
-  handleLeftClick() {
+  handleLeftClick(isShift = false) {
+    if (this.isSleeping) return;
+
     // 釣りの最中（待機中・ヒット中）は即座に釣り上げ判定
     if (this.fishing.state !== 'idle') {
       this.handleFishingAction();
       return;
+    }
+
+    // Shift+左クリックで建築・柵・ベッド等の解体回収
+    if (isShift) {
+      const hovered = this.renderer3d.hoveredObject;
+      if (hovered && hovered.userData && hovered.userData.entity && hovered.userData.entity instanceof Building) {
+        const b = hovered.userData.entity;
+        if (Math.hypot(this.player.x - b.x, this.player.y - b.y) < 150) {
+          this.dismantleBuilding(b);
+          return;
+        }
+      }
+      for (let i = this.entities.buildings.length - 1; i >= 0; i--) {
+        const b = this.entities.buildings[i];
+        const dist = Math.hypot(this.input.mouseWorldX - b.x, this.input.mouseWorldY - b.y);
+        const pDist = Math.hypot(this.player.x - b.x, this.player.y - b.y);
+        if (dist < b.radius + 28 && pDist < 150) {
+          this.dismantleBuilding(b);
+          return;
+        }
+      }
     }
 
     let interacted = false;
@@ -357,20 +525,7 @@ class Game {
 
     if (heldDef && heldDef.toolType === 'hoe') {
       if (playerActionDist < 180 && this.world.isWalkable(actionX, actionY)) {
-        let blocked = false;
-        for (const building of this.entities.buildings) {
-          if (Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 22) {
-            blocked = true;
-            break;
-          }
-        }
-        for (const res of this.world.resources || []) {
-          if (res.hp > 0 && Math.hypot(actionX - res.x, actionY - res.y) < res.radius + 18) {
-            blocked = true;
-            break;
-          }
-        }
-        if (!blocked) {
+        if (this.canPlaceBuildingAt(actionX, actionY, 'farmland')) {
           this.entities.buildings.push(new Building('farmland', actionX, actionY));
           this.player.reduceHeldItemDurability();
           sound.build();
@@ -387,10 +542,21 @@ class Game {
         if (building.type === 'farmland' &&
             Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 25 &&
             playerActionDist < 180) {
-          building.watered = true;
-          building.waterTimer = 45;
-          sound.pickup();
-          this.showToast(building.cropId ? '💧 作物に水やりしました' : '💧 畑に水を撒きました');
+          this.waterFarmland(building);
+          interacted = true;
+          break;
+        }
+      }
+    } else if (heldDef && heldDef.type === 'seed') {
+      for (const building of this.entities.buildings) {
+        if (building.type === 'farmland' &&
+            Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 25 &&
+            playerActionDist < 180) {
+          if (building.cropId) {
+            this.showToast('この畑にはすでに作物があります');
+          } else {
+            this.plantSeedOnFarmland(building, heldDef);
+          }
           interacted = true;
           break;
         }
@@ -399,7 +565,7 @@ class Game {
 
     // 3Dレイキャストでホバーされているオブジェクトがあれば優先インタラクト
     const hovered = this.renderer3d.hoveredObject;
-    if (hovered && hovered.userData && hovered.userData.entity) {
+    if (!interacted && hovered && hovered.userData && hovered.userData.entity) {
       const ent = hovered.userData.entity;
       const pDist = Math.hypot(this.player.x - ent.x, this.player.y - ent.y);
 
@@ -425,17 +591,20 @@ class Game {
       } else if (ent.type === 'campfire' && pDist < 130) {
         this.openCookingModal(ent);
         interacted = true;
+      } else if (ent.type === 'bed' && pDist < 130) {
+        this.useBed(ent);
+        interacted = true;
       }
     }
 
     if (!interacted) {
-      // ドア・チェスト・焚き火の近接探索フォールバック
+      // ドア・チェスト・焚き火・ベッドの近接探索フォールバック
       for (let i = 0; i < this.entities.buildings.length; i++) {
         const b = this.entities.buildings[i];
         const dist = Math.hypot(this.input.mouseWorldX - b.x, this.input.mouseWorldY - b.y);
         const pDist = Math.hypot(this.player.x - b.x, this.player.y - b.y);
 
-        if (dist < b.radius + 28 && pDist < 120) {
+        if (dist < b.radius + 28 && pDist < 125) {
           if (b.type === 'farmland' && b.stage >= 3 && b.cropId) {
             const cropId = b.cropId;
             const yieldCount = 2 + Math.floor(Math.random() * 2);
@@ -462,6 +631,10 @@ class Game {
             this.openCookingModal(b);
             interacted = true;
             break;
+          } else if (b.type === 'bed') {
+            this.useBed(b);
+            interacted = true;
+            break;
           }
         }
       }
@@ -486,6 +659,8 @@ class Game {
 
   // 右クリックによるアイテム使用または3D設置
   handleRightClickAction() {
+    if (this.isSleeping) return;
+
     if (this.fishing.state !== 'idle') {
       this.handleFishingAction();
       return;
@@ -523,10 +698,7 @@ class Game {
         if (building.type === 'farmland' &&
             Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 25 &&
             Math.hypot(this.player.x - building.x, this.player.y - building.y) < 180) {
-          building.watered = true;
-          building.waterTimer = 45;
-          sound.pickup();
-          this.showToast(building.cropId ? '💧 作物に水やりしました' : '💧 畑に水を撒きました');
+          this.waterFarmland(building);
           this.renderHotbarUI();
           return;
         }
@@ -541,13 +713,7 @@ class Game {
           if (building.cropId) {
             this.showToast('この畑にはすでに作物があります');
           } else {
-            building.cropId = def.cropType;
-            building.growth = 0;
-            building.stage = 0;
-            this.player.removeItem(this.player.selectedSlot, 1);
-            sound.pickup();
-            this.showToast(`🌱 ${ITEMS[def.cropType].name}を植えました`);
-            this.renderHotbarUI();
+            this.plantSeedOnFarmland(building, def);
           }
           return;
         }
@@ -559,42 +725,17 @@ class Game {
     } else if (def.type === 'placeable') {
       const placeX = this.input.mouseWorldX;
       const placeY = this.input.mouseWorldY;
-      const dist = Math.hypot(placeX - this.player.x, placeY - this.player.y);
 
-      if (dist < 180 && this.world.isWalkable(placeX, placeY)) {
-        let blocked = false;
-        for (let i = 0; i < this.entities.buildings.length; i++) {
-          const b = this.entities.buildings[i];
-          if (Math.hypot(placeX - b.x, placeY - b.y) < b.radius + 18) {
-            blocked = true;
-            break;
-          }
-        }
-
-        if (!blocked && this.world.resources) {
-          for (let i = 0; i < this.world.resources.length; i++) {
-            const res = this.world.resources[i];
-            if (res.hp <= 0) continue;
-            if (res.type === 'tree' || res.type === 'rock' || res.type === 'iron_rock') {
-              const resRadius = res.type === 'tree' ? 16 : 18;
-              if (Math.hypot(placeX - res.x, placeY - res.y) < resRadius + 18) {
-                blocked = true;
-                break;
-              }
-            }
-          }
-        }
-
-        if (!blocked) {
-          this.entities.buildings.push(new Building(def.placeType, placeX, placeY));
-          this.player.removeItem(this.player.selectedSlot, 1);
-          sound.build();
-          this.triggerScreenShake(4);
-          this.showToast(`🔨 ${def.name} を設置しました`);
-          this.renderHotbarUI();
-        } else {
-          this.showToast('ここには設置できません');
-        }
+      if (this.canPlaceBuildingAt(placeX, placeY, def.placeType)) {
+        const rot = this.getPlacementRotation(def.placeType);
+        this.entities.buildings.push(new Building(def.placeType, placeX, placeY, rot));
+        this.player.removeItem(this.player.selectedSlot, 1);
+        sound.build();
+        this.triggerScreenShake(4);
+        this.showToast(`🔨 ${def.name} を設置しました`);
+        this.renderHotbarUI();
+      } else {
+        this.showToast('ここには設置できません');
       }
     }
   }
@@ -697,6 +838,49 @@ class Game {
     if (clearFilterBtn) {
       clearFilterBtn.addEventListener('click', () => {
         this.clearMaterialFilter();
+      });
+    }
+
+    // セーブ＆ロードモーダル関連イベント
+    const saveMenuBtn = document.getElementById('save-menu-btn');
+    if (saveMenuBtn) {
+      saveMenuBtn.addEventListener('click', () => this.openSaveModal());
+    }
+    const closeSaveBtn = document.getElementById('close-save-btn');
+    if (closeSaveBtn) {
+      closeSaveBtn.addEventListener('click', () => this.closeSaveModal());
+    }
+    const btnSaveManual = document.getElementById('btn-save-manual');
+    if (btnSaveManual) {
+      btnSaveManual.addEventListener('click', () => this.saveGame(false));
+    }
+    const btnLoadManual = document.getElementById('btn-load-manual');
+    if (btnLoadManual) {
+      btnLoadManual.addEventListener('click', () => this.loadGame(this.SAVE_KEY));
+    }
+    const btnDeleteManual = document.getElementById('btn-delete-manual');
+    if (btnDeleteManual) {
+      btnDeleteManual.addEventListener('click', () => this.deleteSave(this.SAVE_KEY));
+    }
+    const btnLoadAuto = document.getElementById('btn-load-auto');
+    if (btnLoadAuto) {
+      btnLoadAuto.addEventListener('click', () => this.loadGame(this.AUTOSAVE_KEY));
+    }
+    const btnNewGame = document.getElementById('btn-new-game');
+    const newGameConfirm = document.getElementById('new-game-confirm');
+    if (btnNewGame && newGameConfirm) {
+      btnNewGame.addEventListener('click', () => {
+        newGameConfirm.classList.remove('hidden');
+      });
+    }
+    const btnConfirmNewGame = document.getElementById('btn-confirm-new-game');
+    if (btnConfirmNewGame) {
+      btnConfirmNewGame.addEventListener('click', () => this.startNewGame());
+    }
+    const btnCancelNewGame = document.getElementById('btn-cancel-new-game');
+    if (btnCancelNewGame && newGameConfirm) {
+      btnCancelNewGame.addEventListener('click', () => {
+        newGameConfirm.classList.add('hidden');
       });
     }
   }
@@ -1802,12 +1986,435 @@ class Game {
     }
   }
 
+  useBed(bed) {
+    if (this.isSleeping) return;
+    if (this.fishing.state !== 'idle') this.cancelFishing();
+
+    this.player.spawnPoint = { x: bed.x, y: bed.y };
+
+    const isNightOrEvening = this.world.timeOfDay >= 18.0 || this.world.timeOfDay < 6.0;
+    if (!isNightOrEvening) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 15);
+      this.player.stamina = this.player.maxStamina;
+      sound.sleep();
+      this.entities.popups.push(new PopupText('🛏️ リスポーン地点を設定!', bed.x, bed.y - 12, '#93c5fd'));
+      this.showToast('🛏️ リスポーン地点を設定し、少し休息しました（夜は18:00以降に朝まで眠れます）');
+      return;
+    }
+
+    const nearbyEnemy = this.entities.enemies.some(e => e.hp > 0 && Math.hypot(e.x - this.player.x, e.y - this.player.y) < 110);
+    if (nearbyEnemy) {
+      this.showToast('⚠️ 近くに危険な敵がいるため眠れません！');
+      return;
+    }
+
+    this.isSleeping = true;
+    sound.sleep();
+
+    if (this.sleepOverlay) {
+      this.sleepOverlay.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        this.sleepOverlay.classList.add('active');
+      });
+    }
+
+    setTimeout(() => {
+      if (this.world.timeOfDay >= 18.0) {
+        this.world.dayCount += 1;
+      }
+      this.world.timeOfDay = 6.5;
+      this.lastAnnouncedPhase = 'morning';
+      this.lastAnnouncedKey = `${this.world.dayCount}_morning`;
+
+      this.player.hp = this.player.maxHp;
+      this.player.stamina = this.player.maxStamina;
+      this.player.hunger = Math.max(15, this.player.hunger - 12);
+      this.player.thirst = Math.max(15, this.player.thirst - 15);
+
+      for (const b of this.entities.buildings) {
+        if (b.type === 'farmland' && b.cropId && b.growth < 1.0) {
+          const boost = (b.watered ? 2.5 : 1.0) * (15.0 / 42.0);
+          b.growth = Math.min(1.0, b.growth + boost);
+          b.stage = b.growth >= 1.0 ? 3 : (b.growth >= 0.66 ? 2 : (b.growth >= 0.33 ? 1 : 0));
+        }
+      }
+
+      this.entities.enemies = [];
+      this.saveGame(true);
+      this.updateHUD();
+
+      setTimeout(() => {
+        if (this.sleepOverlay) {
+          this.sleepOverlay.classList.remove('active');
+          setTimeout(() => this.sleepOverlay.classList.add('hidden'), 450);
+        }
+        this.isSleeping = false;
+        this.showToast(`☀️ Day ${this.world.dayCount} の朝を迎えました！（HP全快・リスポーン設定・オートセーブ）`);
+      }, 350);
+    }, 450);
+  }
+
+  handleFarmlandTrampled(farm, attacker, lostCrop) {
+    sound.trample();
+    for (let i = 0; i < 8; i++) {
+      this.entities.particles.push(new Particle(
+        farm.x + (Math.random() - 0.5) * 26,
+        farm.y + (Math.random() - 0.5) * 26,
+        (Math.random() - 0.5) * 55,
+        -25 - Math.random() * 25,
+        i % 2 === 0 ? '#854d0e' : '#65a30d',
+        0.7,
+        3
+      ));
+    }
+    const label = attacker && attacker.type === 'zombie' ? '💥 荒らされた!' : '🌾 食われた!';
+    this.entities.popups.push(new PopupText(label, farm.x, farm.y - 12, '#f87171'));
+
+    const now = performance.now();
+    if (now - this.lastTrampleAlertTime > 4000) {
+      this.lastTrampleAlertTime = now;
+      if (attacker && attacker.type === 'zombie') {
+        this.showToast('⚠️ ゾンビが畑を踏み荒らしています！柵で囲って守りましょう');
+      } else {
+        const cropName = lostCrop && ITEMS[lostCrop] ? ITEMS[lostCrop].name : '作物';
+        this.showToast(`⚠️ 野生動物が畑の${cropName}を食べました！柵で囲って守りましょう`);
+      }
+    }
+  }
+
+  hasAnySaveData() {
+    try {
+      return !!(localStorage.getItem(this.SAVE_KEY) || localStorage.getItem(this.AUTOSAVE_KEY));
+    } catch {
+      return false;
+    }
+  }
+
+  readSaveMetadata(storageKey) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || !data.world || !data.player) return null;
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  formatSaveSummary(data) {
+    if (!data) return 'セーブデータはありません';
+    const d = new Date(data.savedAt || Date.now());
+    const dateStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const hours = Math.floor(data.world.timeOfDay || 0);
+    const mins = Math.floor(((data.world.timeOfDay || 0) - hours) * 60);
+    const timeStr = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    const hp = Math.ceil(data.player.hp ?? 100);
+    const bCount = Array.isArray(data.buildings) ? data.buildings.length : 0;
+    return `Day ${data.world.dayCount || 1} (${timeStr}) • ❤️ HP ${hp} • 🏠 建築 ${bCount}件 • 保存日時: ${dateStr}`;
+  }
+
+  openSaveModal() {
+    if (this.fishing.state !== 'idle') this.cancelFishing();
+    const confirmBox = document.getElementById('new-game-confirm');
+    if (confirmBox) confirmBox.classList.add('hidden');
+    if (this.saveModal) {
+      this.saveModal.classList.remove('hidden');
+      this.renderSaveModal();
+    }
+  }
+
+  closeSaveModal() {
+    if (this.saveModal) {
+      this.saveModal.classList.add('hidden');
+    }
+  }
+
+  renderSaveModal() {
+    const manualData = this.readSaveMetadata(this.SAVE_KEY);
+    const autoData = this.readSaveMetadata(this.AUTOSAVE_KEY);
+
+    const manualInfo = document.getElementById('manual-save-info');
+    const autoInfo = document.getElementById('auto-save-info');
+    const btnLoadManual = document.getElementById('btn-load-manual');
+    const btnDeleteManual = document.getElementById('btn-delete-manual');
+    const btnLoadAuto = document.getElementById('btn-load-auto');
+
+    if (manualInfo) manualInfo.textContent = this.formatSaveSummary(manualData);
+    if (autoInfo) autoInfo.textContent = this.formatSaveSummary(autoData);
+    if (btnLoadManual) btnLoadManual.disabled = !manualData;
+    if (btnDeleteManual) btnDeleteManual.disabled = !manualData;
+    if (btnLoadAuto) btnLoadAuto.disabled = !autoData;
+  }
+
+  serializeGameState() {
+    return {
+      version: 1,
+      savedAt: Date.now(),
+      world: {
+        width: this.world.width,
+        height: this.world.height,
+        tiles: Array.from(this.world.tiles),
+        resources: (this.world.resources || []).map(r => ({ ...r })),
+        timeOfDay: this.world.timeOfDay,
+        dayCount: this.world.dayCount,
+        windTime: this.world.windTime
+      },
+      player: {
+        x: this.player.x,
+        y: this.player.y,
+        spawnPoint: this.player.spawnPoint ? { ...this.player.spawnPoint } : { x: this.player.x, y: this.player.y },
+        hp: this.player.hp,
+        hunger: this.player.hunger,
+        thirst: this.player.thirst,
+        stamina: this.player.stamina,
+        isDead: this.player.isDead,
+        deathReason: this.player.deathReason,
+        selectedSlot: this.player.selectedSlot,
+        angle: this.player.angle,
+        facing: this.player.facing,
+        buffs: { ...this.player.buffs },
+        inventory: this.player.inventory.map(s => (s ? { ...s } : null))
+      },
+      buildings: this.entities.buildings.map(b => ({
+        type: b.type,
+        x: b.x,
+        y: b.y,
+        rotation: b.rotation || 0,
+        hp: b.hp,
+        maxHp: b.maxHp,
+        isOpen: !!b.isOpen,
+        chestItems: b.chestItems ? b.chestItems.map(s => (s ? { ...s } : null)) : null,
+        cropId: b.cropId || null,
+        growth: b.growth || 0,
+        stage: b.stage || 0,
+        watered: !!b.watered,
+        waterTimer: b.waterTimer || 0,
+        trampledTimer: b.trampledTimer || 0
+      })),
+      animals: this.entities.animals.map(a => ({
+        type: a.type,
+        x: a.x,
+        y: a.y,
+        hp: a.hp,
+        maxHp: a.maxHp,
+        angle: a.angle,
+        facing: a.facing
+      })),
+      enemies: this.entities.enemies.map(e => ({
+        type: e.type,
+        x: e.x,
+        y: e.y,
+        hp: e.hp,
+        maxHp: e.maxHp,
+        angle: e.angle,
+        facing: e.facing
+      })),
+      droppedItems: this.entities.droppedItems.map(d => ({
+        itemId: d.itemId,
+        count: d.count,
+        x: d.x,
+        y: d.y
+      })),
+      progress: {
+        currentQuestIdx: this.currentQuestIdx,
+        cookingStats: { ...this.cookingStats },
+        fishingStats: { ...this.fishingStats }
+      }
+    };
+  }
+
+  saveGame(isAuto = false) {
+    try {
+      const payload = JSON.stringify(this.serializeGameState());
+      localStorage.setItem(isAuto ? this.AUTOSAVE_KEY : this.SAVE_KEY, payload);
+      if (!isAuto) {
+        sound.questComplete();
+        this.showToast('💾 ゲームをセーブしました！');
+      }
+      if (this.saveModal && !this.saveModal.classList.contains('hidden')) {
+        this.renderSaveModal();
+      }
+      return true;
+    } catch (err) {
+      if (!isAuto) {
+        this.showToast('⚠️ セーブデータの保存に失敗しました');
+      }
+      return false;
+    }
+  }
+
+  loadGame(storageKey) {
+    const data = this.readSaveMetadata(storageKey);
+    if (!data) {
+      this.showToast('⚠️ 読み込めるセーブデータが見つかりません');
+      return;
+    }
+
+    if (this.fishing.state !== 'idle') this.cancelFishing();
+    this.toggleInventory(false);
+    this.closeChest();
+    this.closeCookingModal();
+    this.closeSaveModal();
+    if (this.gameoverModal) this.gameoverModal.classList.add('hidden');
+
+    this.renderer3d.clearAllEntityMeshes();
+
+    this.world.width = data.world.width || this.world.width;
+    this.world.height = data.world.height || this.world.height;
+    this.world.tiles = new Uint8Array(data.world.tiles);
+    this.world.resources = (data.world.resources || []).map(r => ({ ...r }));
+    this.world.timeOfDay = typeof data.world.timeOfDay === 'number' ? data.world.timeOfDay : 8.5;
+    this.world.dayCount = data.world.dayCount || 1;
+    this.world.windTime = data.world.windTime || 0;
+    this.world.preRenderMinimap();
+    this.renderer3d.rebuildIsland(this.world);
+
+    const pData = data.player;
+    this.player = new Player(pData.x, pData.y);
+    this.player.spawnPoint = pData.spawnPoint ? { ...pData.spawnPoint } : { x: pData.x, y: pData.y };
+    this.player.hp = pData.hp ?? 100;
+    this.player.hunger = pData.hunger ?? 100;
+    this.player.thirst = pData.thirst ?? 100;
+    this.player.stamina = pData.stamina ?? 100;
+    this.player.isDead = !!pData.isDead;
+    this.player.deathReason = pData.deathReason || '';
+    this.player.selectedSlot = pData.selectedSlot || 0;
+    this.player.angle = pData.angle || 0;
+    this.player.facing = pData.facing || 1;
+    this.player.buffs = pData.buffs ? { ...this.player.buffs } : { staminaSave: 0, regen: 0, attackBoost: 0 };
+    if (Array.isArray(pData.inventory)) {
+      for (let i = 0; i < this.player.inventory.length; i++) {
+        this.player.inventory[i] = pData.inventory[i] ? { ...pData.inventory[i] } : null;
+      }
+    }
+
+    this.entities.buildings = (data.buildings || []).map(bd => {
+      const b = new Building(bd.type, bd.x, bd.y, bd.rotation || 0);
+      b.hp = bd.hp ?? b.hp;
+      b.maxHp = bd.maxHp ?? b.maxHp;
+      b.isOpen = !!bd.isOpen;
+      if (bd.type === 'chest' && Array.isArray(bd.chestItems)) {
+        b.chestItems = bd.chestItems.map(s => (s ? { ...s } : null));
+      }
+      if (bd.type === 'farmland') {
+        b.cropId = bd.cropId || null;
+        b.growth = bd.growth || 0;
+        b.stage = bd.stage || 0;
+        b.watered = !!bd.watered;
+        b.waterTimer = bd.waterTimer || 0;
+        b.trampledTimer = bd.trampledTimer || 0;
+      }
+      return b;
+    });
+
+    this.entities.animals = (data.animals || []).map(ad => {
+      const a = new Animal(ad.type, ad.x, ad.y);
+      a.hp = ad.hp ?? a.hp;
+      a.maxHp = ad.maxHp ?? a.maxHp;
+      a.angle = ad.angle ?? a.angle;
+      a.facing = ad.facing ?? a.facing;
+      return a;
+    });
+
+    this.entities.enemies = (data.enemies || []).map(ed => {
+      const e = new Enemy(ed.type, ed.x, ed.y);
+      e.hp = ed.hp ?? e.hp;
+      e.maxHp = ed.maxHp ?? e.maxHp;
+      e.angle = ed.angle ?? e.angle;
+      e.facing = ed.facing ?? e.facing;
+      return e;
+    });
+
+    this.entities.droppedItems = (data.droppedItems || []).map(dd => {
+      const d = new DroppedItem(dd.itemId, dd.count, dd.x, dd.y);
+      d.x = dd.x;
+      d.y = dd.y;
+      d.baseY = dd.y;
+      return d;
+    });
+
+    this.entities.particles = [];
+    this.entities.popups = [];
+
+    if (data.progress) {
+      this.currentQuestIdx = data.progress.currentQuestIdx || 0;
+      this.cookingStats = data.progress.cookingStats ? { ...data.progress.cookingStats } : { cookedCount: 0 };
+      this.fishingStats = data.progress.fishingStats ? { ...data.progress.fishingStats } : { caughtCount: 0 };
+    }
+
+    this.lastAnnouncedKey = null;
+    this.lastAnnouncedPhase = null;
+    this.autoSaveTimer = 0;
+
+    sound.pickup();
+    this.renderHotbarUI();
+    this.updateHUD();
+    this.showToast('📂 セーブデータをロードしました！');
+  }
+
+  deleteSave(storageKey) {
+    try {
+      localStorage.removeItem(storageKey);
+      this.renderSaveModal();
+      this.showToast('🗑️ セーブデータを削除しました');
+    } catch {
+      this.showToast('⚠️ 削除に失敗しました');
+    }
+  }
+
+  startNewGame() {
+    if (this.fishing.state !== 'idle') this.cancelFishing();
+    this.toggleInventory(false);
+    this.closeChest();
+    this.closeCookingModal();
+    this.closeSaveModal();
+    if (this.gameoverModal) this.gameoverModal.classList.add('hidden');
+
+    this.renderer3d.clearAllEntityMeshes();
+
+    this.world = new World();
+    this.world.generate();
+    this.renderer3d.rebuildIsland(this.world);
+
+    const spawn = this.findSafeSpawnPoint();
+    this.player = new Player(spawn.x, spawn.y);
+
+    this.entities.buildings = [];
+    this.entities.animals = [];
+    this.entities.enemies = [];
+    this.entities.droppedItems = [];
+    this.entities.particles = [];
+    this.entities.popups = [];
+
+    for (let i = 0; i < 16; i++) {
+      this.spawnAnimal();
+    }
+
+    this.currentQuestIdx = 0;
+    this.cookingStats = { cookedCount: 0 };
+    this.fishingStats = { caughtCount: 0 };
+    this.lastAnnouncedKey = null;
+    this.lastAnnouncedPhase = null;
+    this.enemySpawnTimer = 0;
+    this.animalSpawnTimer = 0;
+    this.autoSaveTimer = 0;
+
+    this.renderHotbarUI();
+    this.updateHUD();
+    this.showToast('🏝️ 新しい島でサバイバルを開始しました！');
+  }
+
   respawn() {
     this.player.hp = 100;
     this.player.hunger = 100;
     this.player.thirst = 100;
     this.player.stamina = 100;
     this.player.isDead = false;
+    if (this.player.spawnPoint && this.world.isWalkable(this.player.spawnPoint.x, this.player.spawnPoint.y)) {
+      this.player.x = this.player.spawnPoint.x;
+      this.player.y = this.player.spawnPoint.y;
+    }
     this.gameoverModal.classList.add('hidden');
     this.showToast('新たな命で島に目覚めました！');
   }
@@ -1909,7 +2516,7 @@ class Game {
       // ドア・チェスト・焚き火の開閉または水分補給
       let interacted = false;
 
-      // 近くのドア・チェスト・焚き火を検索
+      // 近くのドア・チェスト・焚き火・ベッドを検索
       for (let i = 0; i < this.entities.buildings.length; i++) {
         const b = this.entities.buildings[i];
         const dist = Math.hypot(this.player.x - b.x, this.player.y - b.y);
@@ -1926,6 +2533,10 @@ class Game {
             break;
           } else if (b.type === 'campfire') {
             this.openCookingModal(b);
+            interacted = true;
+            break;
+          } else if (b.type === 'bed') {
+            this.useBed(b);
             interacted = true;
             break;
           }
@@ -2007,14 +2618,17 @@ class Game {
       }
     }
 
-    // 動物の更新
+    // 動物の更新（畑の荒らし・柵の衝突判定含む）
+    const trampleCallbacks = {
+      onFarmlandTrampled: (farm, attacker, lostCrop) => this.handleFarmlandTrampled(farm, attacker, lostCrop)
+    };
     for (let i = 0; i < this.entities.animals.length; i++) {
-      this.entities.animals[i].update(dt, this.player.x, this.player.y, this.world);
+      this.entities.animals[i].update(dt, this.player.x, this.player.y, this.world, this.entities.buildings, trampleCallbacks);
     }
 
-    // 敵モンスターの更新
+    // 敵モンスターの更新（ゾンビの畑荒らし・柵の衝突判定含む）
     for (let i = this.entities.enemies.length - 1; i >= 0; i--) {
-      this.entities.enemies[i].update(dt, this.player, this.entities.buildings, this.world);
+      this.entities.enemies[i].update(dt, this.player, this.entities.buildings, this.world, trampleCallbacks);
     }
 
     // パーティクル＆ポップアップ
@@ -2041,6 +2655,13 @@ class Game {
     if (!this.world.isNight() && this.entities.animals.length < 18 && this.animalSpawnTimer > 8.0) {
       this.spawnAnimal();
       this.animalSpawnTimer = 0;
+    }
+
+    // オートセーブ（60秒ごと）
+    this.autoSaveTimer += dt;
+    if (this.autoSaveTimer >= 60) {
+      this.autoSaveTimer = 0;
+      this.saveGame(true);
     }
 
     // クエスト進行度チェック
@@ -2173,7 +2794,15 @@ class Game {
     // 建築物設置の3Dプレビュー
     const held = this.player.getHeldItem();
     const heldDef = held ? ITEMS[held.id] : null;
-    this.renderer3d.updatePlacementPreview(heldDef, true);
+    if (heldDef && (heldDef.placeType || heldDef.buildType)) {
+      const placeType = heldDef.placeType || heldDef.buildType;
+      const canPlace = this.renderer3d.hasGroundIntersection &&
+        this.canPlaceBuildingAt(this.input.mouseWorldX, this.input.mouseWorldY, placeType);
+      const rot = this.getPlacementRotation(placeType);
+      this.renderer3d.updatePlacementPreview(heldDef, canPlace, rot);
+    } else {
+      this.renderer3d.updatePlacementPreview(null, false, 0);
+    }
 
     // 釣りの3D浮き・釣り糸の更新
     this.renderer3d.updateFishingVisuals(this.fishing);

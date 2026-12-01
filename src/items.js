@@ -689,6 +689,28 @@ export const ITEMS = {
     type: 'placeable',
     placeType: 'chest',
     maxStack: 5
+  },
+  wooden_fence: {
+    id: 'wooden_fence',
+    name: '木の柵',
+    icon: '🚧',
+    category: 'build',
+    description: '野生生物やゾンビの侵入を防ぎ、大切な畑を守る木の柵。',
+    type: 'placeable',
+    placeType: 'fence',
+    maxHp: 120,
+    maxStack: 50
+  },
+  bed: {
+    id: 'bed',
+    name: 'ベッド',
+    icon: '🛏️',
+    category: 'build',
+    description: '夜(18:00〜6:00)に眠って朝まで休み、体力回復＆リスポーン地点を設定できる。',
+    type: 'placeable',
+    placeType: 'bed',
+    maxHp: 100,
+    maxStack: 1
   }
 };
 
@@ -852,6 +874,28 @@ export const RECIPES = [
     requiresWorkbench: true,
     ingredients: [
       { id: 'wood', count: 6 }
+    ]
+  },
+  {
+    id: 'craft_wooden_fence',
+    result: 'wooden_fence',
+    count: 4,
+    category: 'build',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wood', count: 2 },
+      { id: 'stick', count: 4 }
+    ]
+  },
+  {
+    id: 'craft_bed',
+    result: 'bed',
+    count: 1,
+    category: 'build',
+    requiresWorkbench: false,
+    ingredients: [
+      { id: 'wood', count: 5 },
+      { id: 'fiber', count: 6 }
     ]
   },
   {

@@ -1644,3 +1644,155 @@ canvas#gameCanvas {
   background: linear-gradient(90deg, #f97316, #facc15);
   transition: width 0.05s linear;
 }
+
+/* ========================================================
+   セーブ＆ロードモーダル・就寝フェード・タッチバー調整
+   ======================================================== */
+body.touch-mode .top-bar-right {
+  margin-right: 56px;
+}
+
+#sleep-fade-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 24, 0.92);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 250;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+#sleep-fade-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#sleep-fade-overlay.hidden {
+  display: none;
+}
+
+.sleep-fade-text {
+  font-size: 22px;
+  font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: 1px;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+}
+
+.save-modal-content {
+  width: 560px !important;
+  max-width: 94vw !important;
+  height: auto !important;
+  max-height: 86vh !important;
+}
+
+.save-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.save-slot-card {
+  background: rgba(10, 14, 22, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.save-slot-card.reset-card {
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+.save-slot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.save-slot-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.save-slot-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.save-slot-badge.manual {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.save-slot-badge.auto {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.save-slot-info,
+.save-slot-desc {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.save-actions .btn {
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+
+.save-actions .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn.save-btn {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+}
+
+.btn.load-btn {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+}
+
+.btn.btn-danger {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+}
+
+.new-game-confirm {
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: #fecaca;
+}
+
+.new-game-confirm.hidden {
+  display: none !important;
+}
+

@@ -9,6 +9,7 @@ export class Player {
   constructor(x, y) {
     this.x = x;
     this.y = y;
+    this.spawnPoint = { x, y };
     this.radius = 16;
     this.baseSpeed = 135;
     this.sprintSpeed = 210;
@@ -272,7 +273,7 @@ export class Player {
         for (let iter = 0; iter < 3; iter++) {
           for (let i = 0; i < buildings.length; i++) {
             const b = buildings[i];
-            if (b.type === 'wall' || (b.type === 'door' && !b.isOpen)) {
+            if (b.type === 'wall' || b.type === 'fence' || (b.type === 'door' && !b.isOpen)) {
               const totalRadius = this.radius + b.radius;
               const distX = this.x - b.x;
               const distY = this.y - b.y;

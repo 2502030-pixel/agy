@@ -203,6 +203,22 @@ class SoundManager {
       }, idx * 160);
     });
   }
+
+  // ベッドで眠る・朝を迎える音
+  sleep() {
+    const notes = [392, 494, 587, 784];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playTone(freq, 'sine', 0.28, 0.12);
+      }, idx * 140);
+    });
+  }
+
+  // 畑が荒らされる音
+  trample() {
+    this.playNoise(0.16, 0.22, 700);
+    this.playTone(140, 'sawtooth', 0.12, 0.1, 80);
+  }
 }
 
 export const sound = new SoundManager();

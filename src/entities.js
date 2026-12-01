@@ -78,14 +78,15 @@ export class DroppedItem {
 
 // 建築物・設置物
 export class Building {
-  constructor(type, x, y) {
+  constructor(type, x, y, rotation = 0) {
     this.type = type;
     this.x = x;
     this.y = y;
-    this.radius = type === 'farmland' ? 22 : 20;
+    this.rotation = rotation;
+    this.radius = type === 'farmland' ? 22 : (type === 'fence' ? 18 : (type === 'bed' ? 22 : 20));
     this.isOpen = false;
     this.chestItems = type === 'chest' ? new Array(18).fill(null) : null;
-    this.hp = type === 'wall' ? 150 : (type === 'door' ? 100 : (type === 'farmland' ? 80 : 50));
+    this.hp = type === 'wall' ? 150 : (type === 'fence' ? 120 : (type === 'door' || type === 'bed' ? 100 : (type === 'farmland' ? 80 : 50)));
     this.maxHp = this.hp;
     this.animTime = Math.random() * 10;
 
@@ -96,6 +97,7 @@ export class Building {
       this.stage = 0;
       this.watered = false;
       this.waterTimer = 0;
+      this.trampledTimer = 0;
     }
   }
 
@@ -103,11 +105,24 @@ export class Building {
     this.animTime += dt;
 
     if (this.type === 'farmland') {
+      if (this.trampledTimer > 0) {
+        this.trampledTimer = Math.max(0, this.trampledTimer - dt);
+      }
       if (this.watered) {
         this.waterTimer -= dt;
         if (this.waterTimer <= 0) {
           this.watered = false;
           this.waterTimer = 0;
+        } else if (Math.random() < 0.05) {
+          particles.push(new Particle(
+            this.x + (Math.random() - 0.5) * 24,
+            this.y + (Math.random() - 0.5) * 24,
+            0,
+            -14 - Math.random() * 10,
+            '#38bdf8',
+            0.55,
+            2.0
+          ));
         }
       }
       if (this.cropId && this.growth < 1.0) {
@@ -290,6 +305,20 @@ export class Building {
       ctx.beginPath();
       ctx.arc(sx, sy - 17, 3.5, 0, Math.PI * 2);
       ctx.fill();
+    } else if (this.type === 'fence') {
+      ctx.fillStyle = '#6d4c41';
+      ctx.fillRect(sx - 16, sy - 20, 5, 24);
+      ctx.fillRect(sx + 11, sy - 20, 5, 24);
+      ctx.fillStyle = '#8d6e63';
+      ctx.fillRect(sx - 18, sy - 16, 36, 4);
+      ctx.fillRect(sx - 18, sy - 7, 36, 4);
+    } else if (this.type === 'bed') {
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(sx - 18, sy - 12, 36, 18);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(sx - 15, sy - 10, 10, 14);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(sx - 4, sy - 10, 20, 14);
     }
 
     if (this.hp < this.maxHp) {
@@ -318,38 +347,80 @@ export class Animal {
     this.vy = 0;
     this.facing = 1;
     this.angle = 0;
+    this.isMoving = false;
     this.wanderTimer = Math.random() * 3;
     this.fleeTimer = 0;
+    this.raidCooldown = 1.5 + Math.random() * 2.5;
     this.animTime = Math.random() * 10;
   }
 
-  update(dt, playerX, playerY, world) {
+  update(dt, playerX, playerY, world, buildings = [], callbacks = null) {
     this.animTime += dt;
+    if (this.raidCooldown > 0) this.raidCooldown -= dt;
     const distToPlayer = Math.hypot(playerX - this.x, playerY - this.y);
 
-    if (distToPlayer < 140) {
+    if (distToPlayer < 130) {
       this.fleeTimer = 2.5;
     }
 
+    let targetCropFarm = null;
     if (this.fleeTimer > 0) {
       this.fleeTimer -= dt;
       const angle = Math.atan2(this.y - playerY, this.x - playerX);
       this.vx = Math.cos(angle) * (this.speed * 1.5);
       this.vy = Math.sin(angle) * (this.speed * 1.5);
     } else {
-      this.wanderTimer -= dt;
-      if (this.wanderTimer <= 0) {
-        this.wanderTimer = 2 + Math.random() * 4;
-        if (Math.random() < 0.6) {
-          const angle = Math.random() * Math.PI * 2;
-          this.vx = Math.cos(angle) * (this.speed * 0.4);
-          this.vy = Math.sin(angle) * (this.speed * 0.4);
-        } else {
-          this.vx = 0;
-          this.vy = 0;
+      // 作物が育っている畑が近くにあれば食べに向かう
+      if (this.raidCooldown <= 0 && buildings && buildings.length > 0) {
+        let bestDist = 280;
+        for (let i = 0; i < buildings.length; i++) {
+          const b = buildings[i];
+          if (b.type === 'farmland' && b.cropId && b.hp > 0) {
+            const d = Math.hypot(b.x - this.x, b.y - this.y);
+            if (d < bestDist) {
+              bestDist = d;
+              targetCropFarm = b;
+            }
+          }
+        }
+      }
+
+      if (targetCropFarm) {
+        const angle = Math.atan2(targetCropFarm.y - this.y, targetCropFarm.x - this.x);
+        this.vx = Math.cos(angle) * (this.speed * 0.7);
+        this.vy = Math.sin(angle) * (this.speed * 0.7);
+
+        const farmDist = Math.hypot(targetCropFarm.x - this.x, targetCropFarm.y - this.y);
+        if (farmDist < this.radius + targetCropFarm.radius + 8 && this.raidCooldown <= 0) {
+          const lostCrop = targetCropFarm.cropId;
+          targetCropFarm.cropId = null;
+          targetCropFarm.growth = 0;
+          targetCropFarm.stage = 0;
+          targetCropFarm.trampledTimer = 2.4;
+          targetCropFarm.hp = Math.max(10, targetCropFarm.hp - 12);
+          this.raidCooldown = 7.5;
+          this.fleeTimer = 1.4;
+          if (callbacks && callbacks.onFarmlandTrampled) {
+            callbacks.onFarmlandTrampled(targetCropFarm, this, lostCrop);
+          }
+        }
+      } else {
+        this.wanderTimer -= dt;
+        if (this.wanderTimer <= 0) {
+          this.wanderTimer = 2 + Math.random() * 4;
+          if (Math.random() < 0.6) {
+            const angle = Math.random() * Math.PI * 2;
+            this.vx = Math.cos(angle) * (this.speed * 0.4);
+            this.vy = Math.sin(angle) * (this.speed * 0.4);
+          } else {
+            this.vx = 0;
+            this.vy = 0;
+          }
         }
       }
     }
+
+    this.isMoving = Math.hypot(this.vx, this.vy) > 5;
 
     if (Math.abs(this.vx) > 2 || Math.abs(this.vy) > 2) {
       this.angle = Math.atan2(this.vy, this.vx);
@@ -363,7 +434,22 @@ export class Animal {
     const nextY = this.y + this.vy * dt;
 
     let blocked = false;
-    if (world.resources) {
+    let blockedByBarrier = false;
+
+    if (buildings) {
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        if (b.type === 'wall' || b.type === 'fence' || (b.type === 'door' && !b.isOpen)) {
+          if (Math.hypot(nextX - b.x, nextY - b.y) < this.radius + b.radius) {
+            blocked = true;
+            blockedByBarrier = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!blocked && world.resources) {
       for (let i = 0; i < world.resources.length; i++) {
         const res = world.resources[i];
         if (res.hp <= 0) continue;
@@ -383,6 +469,11 @@ export class Animal {
     } else {
       this.vx = -this.vx;
       this.vy = -this.vy;
+      if (blockedByBarrier && targetCropFarm) {
+        // 柵・壁に阻まれたら畑荒らしを諦めて引き返す
+        this.raidCooldown = 4.0;
+        this.wanderTimer = 2.0;
+      }
     }
   }
 
@@ -529,7 +620,7 @@ export class Enemy {
     this.animTime = Math.random() * 10;
   }
 
-  update(dt, player, buildings, world) {
+  update(dt, player, buildings, world, callbacks = null) {
     this.animTime += dt;
     if (this.attackCooldown > 0) this.attackCooldown -= dt;
     if (this.hitShake > 0) this.hitShake -= dt * 12;
@@ -550,11 +641,34 @@ export class Enemy {
       }
     }
 
+    // ゾンビは近くの畑も荒らしにいく
+    let targetFarm = null;
+    if (this.type === 'zombie' && distToPlayer > 140) {
+      let bestFarmScore = Infinity;
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        if (b.type === 'farmland' && b.hp > 0) {
+          const d = Math.hypot(b.x - this.x, b.y - this.y);
+          if (d < 340) {
+            const score = b.cropId ? d * 0.7 : d;
+            if (score < bestFarmScore) {
+              bestFarmScore = score;
+              targetFarm = b;
+            }
+          }
+        }
+      }
+    }
+
     let vx = 0;
     let vy = 0;
 
-    // 索敵範囲内（520px）ならプレイヤーを追尾
-    if (distToPlayer < 520) {
+    if (targetFarm && (Math.hypot(targetFarm.x - this.x, targetFarm.y - this.y) < distToPlayer * 0.9 || distToPlayer > 220)) {
+      const angle = Math.atan2(targetFarm.y - this.y, targetFarm.x - this.x);
+      vx = Math.cos(angle) * this.speed + avoidFireX;
+      vy = Math.sin(angle) * this.speed + avoidFireY;
+    } else if (distToPlayer < 520) {
+      // 索敵範囲内（520px）ならプレイヤーを追尾
       const angle = Math.atan2(player.y - this.y, player.x - this.x);
       vx = Math.cos(angle) * this.speed + avoidFireX;
       vy = Math.sin(angle) * this.speed + avoidFireY;
@@ -564,7 +678,7 @@ export class Enemy {
       if (this.wanderTimer <= 0) {
         this.wanderTimer = 2.5 + Math.random() * 3.5;
         // 70%の確率でプレイヤーの方向へ大まかに移動、30%はランダム
-        const targetAngle = Math.random() < 0.7 
+        const targetAngle = Math.random() < 0.7
           ? Math.atan2(player.y - this.y, player.x - this.x) + (Math.random() - 0.5) * 1.2
           : Math.random() * Math.PI * 2;
         this._wanderAngle = targetAngle;
@@ -589,7 +703,7 @@ export class Enemy {
     let blocked = false;
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
-      if (b.type === 'wall' || (b.type === 'door' && !b.isOpen)) {
+      if (b.type === 'wall' || b.type === 'fence' || (b.type === 'door' && !b.isOpen)) {
         if (Math.hypot(nextX - b.x, nextY - b.y) < this.radius + b.radius) {
           blocked = true;
           if (this.attackCooldown <= 0) {
@@ -618,6 +732,28 @@ export class Enemy {
     if (!blocked && world.isWalkable(nextX, nextY)) {
       this.x = nextX;
       this.y = nextY;
+    }
+
+    // ゾンビが畑の上に到達・隣接したら踏み荒らす
+    if (this.type === 'zombie' && this.attackCooldown <= 0) {
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        if (b.type === 'farmland' && b.hp > 0) {
+          if (Math.hypot(this.x - b.x, this.y - b.y) < this.radius + b.radius + 10) {
+            const lostCrop = b.cropId;
+            b.cropId = null;
+            b.growth = 0;
+            b.stage = 0;
+            b.trampledTimer = 2.5;
+            b.hp -= Math.round(this.damage * 0.9);
+            this.attackCooldown = 1.6;
+            if (callbacks && callbacks.onFarmlandTrampled) {
+              callbacks.onFarmlandTrampled(b, this, lostCrop);
+            }
+            break;
+          }
+        }
+      }
     }
 
     if (distToPlayer <= this.attackRange && this.attackCooldown <= 0) {

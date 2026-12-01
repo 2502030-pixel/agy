@@ -44,14 +44,22 @@ export const materials = {
   rope: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 }),
 
   // 農業・作物マテリアル
-  soilDry: new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.95, flatShading: true }),
-  soilWet: new THREE.MeshStandardMaterial({ color: 0x3b2313, roughness: 0.55, metalness: 0.08, flatShading: true }),
-  sproutGreen: new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.6, flatShading: true }),
+  soilDry: new THREE.MeshStandardMaterial({ color: 0x7c502b, roughness: 0.95, flatShading: true }),
+  soilWet: new THREE.MeshStandardMaterial({ color: 0x241207, roughness: 0.18, metalness: 0.22, flatShading: true }),
+  waterFurrow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48, roughness: 0.08, metalness: 0.35 }),
+  waterDroplet: new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.35, transparent: true, opacity: 0.88, roughness: 0.05 }),
+  seedMound: new THREE.MeshStandardMaterial({ color: 0x3b2210, roughness: 0.92, flatShading: true }),
+  seedGrain: new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.5 }),
+  sproutGreen: new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.55, flatShading: true }),
   wheatGold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55, flatShading: true }),
   carrotOrange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5, flatShading: true }),
   tomatoRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.1 }),
   potatoFlower: new THREE.MeshStandardMaterial({ color: 0xfaf5ff, roughness: 0.5 }),
+  potatoSoilTint: new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 }),
   wateringCanBlue: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.4, metalness: 0.25 }),
+  bedMattress: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }),
+  bedBlanket: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.78 }),
+  bedBlanketTrim: new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 }),
 
   // 炎・発光マテリアル
   fire: new THREE.MeshBasicMaterial({ color: 0xf97316 }),
@@ -875,8 +883,96 @@ export function createBuildingModel(type) {
     const lock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.08), materials.gold);
     lock.position.set(0, 0.48, 0.42);
     group.add(lock);
+  } else if (type === 'fence') {
+    // 木の柵（3本の支柱＋先端キャップ＋2本の横木レール）
+    const postPositions = [-0.76, 0, 0.76];
+    for (let i = 0; i < postPositions.length; i++) {
+      const px = postPositions[i];
+      const postH = i === 1 ? 1.15 : 1.25;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, postH, 0.18), materials.wood);
+      post.position.set(px, postH / 2, 0);
+      post.castShadow = true;
+      post.receiveShadow = true;
+      group.add(post);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 4), materials.woodLight);
+      cap.rotation.y = Math.PI / 4;
+      cap.position.set(px, postH + 0.09, 0);
+      cap.castShadow = true;
+      group.add(cap);
+    }
+
+    const railGeom = new THREE.BoxGeometry(1.98, 0.14, 0.1);
+    const railLow = new THREE.Mesh(railGeom, materials.woodPlank);
+    railLow.position.set(0, 0.42, 0);
+    railLow.castShadow = true;
+    const railHigh = new THREE.Mesh(railGeom, materials.woodLight);
+    railHigh.position.set(0, 0.86, 0);
+    railHigh.castShadow = true;
+    group.add(railLow, railHigh);
+
+    // 結束ロープアクセント
+    for (const px of [-0.76, 0.76]) {
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.22), materials.rope);
+      tie.position.set(px, 0.86, 0);
+      group.add(tie);
+    }
+
+  } else if (type === 'bed') {
+    // ベッド（木製フレーム＋ヘッドボード＋マットレス＋毛布＋枕）
+    const frameBase = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.22, 1.82), materials.wood);
+    frameBase.position.set(0, 0.28, 0);
+    frameBase.castShadow = true;
+    frameBase.receiveShadow = true;
+    group.add(frameBase);
+
+    // 4隅の脚・支柱
+    const cornerOffsets = [
+      [-0.55, -0.85, 0.95],
+      [0.55, -0.85, 0.95],
+      [-0.55, 0.85, 0.62],
+      [0.55, 0.85, 0.62]
+    ];
+    for (const [cx, cz, ch] of cornerOffsets) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, ch, 0.14), materials.wood);
+      leg.position.set(cx, ch / 2, cz);
+      leg.castShadow = true;
+      group.add(leg);
+    }
+
+    // ヘッドボード＆フットボード
+    const headBoard = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.56, 0.1), materials.woodPlank);
+    headBoard.position.set(0, 0.62, -0.85);
+    headBoard.castShadow = true;
+    const footBoard = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.3, 0.1), materials.woodPlank);
+    footBoard.position.set(0, 0.45, 0.85);
+    footBoard.castShadow = true;
+    group.add(headBoard, footBoard);
+
+    // マットレス
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.18, 1.62), materials.bedMattress);
+    mattress.position.set(0, 0.46, 0);
+    mattress.castShadow = true;
+    mattress.receiveShadow = true;
+    group.add(mattress);
+
+    // 掛け布団（毛布＋折り返し）
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 1.1), materials.bedBlanket);
+    blanket.position.set(0, 0.52, 0.26);
+    blanket.castShadow = true;
+    const blanketTrim = new THREE.Mesh(new THREE.BoxGeometry(1.11, 0.15, 0.18), materials.bedBlanketTrim);
+    blanketTrim.position.set(0, 0.525, -0.24);
+    group.add(blanket, blanketTrim);
+
+    // 枕
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.36), materials.bedMattress);
+    pillow.position.set(0, 0.58, -0.58);
+    pillow.rotation.x = 0.12;
+    pillow.castShadow = true;
+    group.add(pillow);
+
   } else if (type === 'farmland') {
-    // 耕された畑のベッド（木枠＋畝のある土）
+    // 耕された畑のベッド（木枠＋畝のある土＋水分ビジュアル＋種まき立て札）
     const frameMat = materials.wood;
     const borderL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 1.75), frameMat);
     borderL.position.set(-0.82, 0.09, 0);
@@ -896,7 +992,7 @@ export function createBuildingModel(type) {
     // 3本の畝（うね）
     const ridges = [];
     for (let r = -1; r <= 1; r++) {
-      const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.09, 0.34), materials.soilDry);
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 0.34), materials.soilDry);
       ridge.position.set(0, 0.14, r * 0.46);
       ridge.receiveShadow = true;
       ridge.castShadow = true;
@@ -904,11 +1000,60 @@ export function createBuildingModel(type) {
       ridges.push(ridge);
     }
 
+    // 水やり時の明瞭な視覚効果（溝のきらめく水＋水滴＋青い潤い縁取り）
+    const waterVisualsGroup = new THREE.Group();
+    waterVisualsGroup.visible = false;
+    group.add(waterVisualsGroup);
+
+    for (const fz of [-0.23, 0.23]) {
+      const furrowWater = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.03, 0.14), materials.waterFurrow);
+      furrowWater.position.set(0, 0.13, fz);
+      waterVisualsGroup.add(furrowWater);
+    }
+
+    // 畝上のきらめく水滴
+    const dropletOffsets = [
+      [-0.45, -0.46], [0.22, -0.46],
+      [-0.18, 0], [0.46, 0],
+      [-0.36, 0.46], [0.28, 0.46]
+    ];
+    for (const [dx, dz] of dropletOffsets) {
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), materials.waterDroplet);
+      drop.scale.set(1.2, 0.65, 1.2);
+      drop.position.set(dx, 0.20, dz);
+      waterVisualsGroup.add(drop);
+    }
+
+    // コーナーの作物種別立て札（種まき時にポップアップ表示）
+    const signGroup = new THREE.Group();
+    signGroup.position.set(-0.74, 0.12, -0.74);
+    signGroup.visible = false;
+    group.add(signGroup);
+
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.56, 6), materials.wood);
+    stake.position.y = 0.28;
+    stake.castShadow = true;
+    signGroup.add(stake);
+
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.05), materials.woodLight);
+    plaque.position.set(0, 0.52, 0.02);
+    plaque.rotation.x = -0.22;
+    plaque.castShadow = true;
+    signGroup.add(plaque);
+
+    const signBadge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.06), materials.sproutGreen);
+    signBadge.position.set(0, 0.52, 0.03);
+    signBadge.rotation.x = -0.22;
+    signGroup.add(signBadge);
+
     const cropContainer = new THREE.Group();
     cropContainer.position.y = 0.18;
     group.add(cropContainer);
 
     group.userData.soilMeshes = [soilBase, ...ridges];
+    group.userData.waterVisualsGroup = waterVisualsGroup;
+    group.userData.signGroup = signGroup;
+    group.userData.signBadge = signBadge;
     group.userData.cropContainer = cropContainer;
     group.userData.lastCropKey = '';
   }
@@ -925,18 +1070,36 @@ function buildCropStageGroup(cropId, stage) {
     [-0.42, 0.46], [0, 0.46], [0.42, 0.46]
   ];
 
+  const seedMat = cropId === 'carrot'
+    ? materials.carrotOrange
+    : (cropId === 'tomato' ? materials.tomatoRed : (cropId === 'potato' ? materials.woodLight : materials.seedGrain));
+
   for (const [ox, oz] of offsets) {
     const plant = new THREE.Group();
     plant.position.set(ox, 0, oz);
 
     if (stage === 0) {
-      // 小さな双葉
-      const leaf1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.06), materials.sproutGreen);
-      leaf1.position.set(-0.04, 0.1, 0);
-      leaf1.rotation.z = 0.4;
-      const leaf2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.06), materials.sproutGreen);
-      leaf2.position.set(0.04, 0.1, 0);
-      leaf2.rotation.z = -0.4;
+      // 種をまいたことが一目でわかる土盛＆種粒＆はっきりした双葉
+      const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.08, 6), materials.seedMound);
+      mound.position.y = 0.04;
+      plant.add(mound);
+
+      const seed1 = new THREE.Mesh(new THREE.SphereGeometry(0.038, 5, 5), seedMat);
+      seed1.position.set(-0.04, 0.08, 0.03);
+      const seed2 = new THREE.Mesh(new THREE.SphereGeometry(0.032, 5, 5), seedMat);
+      seed2.position.set(0.04, 0.08, -0.02);
+      plant.add(seed1, seed2);
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.14, 5), materials.sproutGreen);
+      stem.position.y = 0.11;
+      plant.add(stem);
+
+      const leaf1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.08), materials.sproutGreen);
+      leaf1.position.set(-0.06, 0.18, 0);
+      leaf1.rotation.z = 0.42;
+      const leaf2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.08), materials.sproutGreen);
+      leaf2.position.set(0.06, 0.18, 0);
+      leaf2.rotation.z = -0.42;
       plant.add(leaf1, leaf2);
     } else if (cropId === 'wheat') {
       const h = stage === 1 ? 0.35 : (stage === 2 ? 0.62 : 0.85);
@@ -997,7 +1160,7 @@ function buildCropStageGroup(cropId, stage) {
   return g;
 }
 
-// 畑メッシュの状態同期（水分＋成長段階）
+// 畑メッシュの状態同期（水分＋成長段階＋立て札＋荒らし揺れ）
 export function updateFarmlandModel(mesh, building) {
   if (!mesh || !mesh.userData) return;
 
@@ -1006,6 +1169,32 @@ export function updateFarmlandModel(mesh, building) {
     for (const sm of mesh.userData.soilMeshes) {
       if (sm.material !== targetMat) sm.material = targetMat;
     }
+  }
+
+  if (mesh.userData.waterVisualsGroup) {
+    mesh.userData.waterVisualsGroup.visible = !!building.watered;
+  }
+
+  if (mesh.userData.signGroup && mesh.userData.signBadge) {
+    if (building.cropId) {
+      mesh.userData.signGroup.visible = true;
+      const badgeMat = building.cropId === 'wheat'
+        ? materials.wheatGold
+        : (building.cropId === 'carrot'
+          ? materials.carrotOrange
+          : (building.cropId === 'tomato' ? materials.tomatoRed : materials.potatoSoilTint));
+      if (mesh.userData.signBadge.material !== badgeMat) {
+        mesh.userData.signBadge.material = badgeMat;
+      }
+    } else {
+      mesh.userData.signGroup.visible = false;
+    }
+  }
+
+  if (building.trampledTimer && building.trampledTimer > 0) {
+    mesh.rotation.z = Math.sin(performance.now() * 0.04) * 0.07;
+  } else {
+    mesh.rotation.z = 0;
   }
 
   const cropContainer = mesh.userData.cropContainer;
