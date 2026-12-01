@@ -7,10 +7,12 @@ import {
   createRockModel,
   createBushModel,
   createBuildingModel,
+  updateFarmlandModel,
   createAnimalModel,
   createEnemyModel,
   createDroppedItemModel,
-  createFishingBobberModel
+  createFishingBobberModel,
+  createWildCropModel
 } from './models3d.js?v=20261201_features';
 import { TILE_SIZE, BIOMES } from './world.js';
 import { ITEMS } from './items.js';
@@ -866,6 +868,8 @@ export class Renderer3D {
           mesh = createRockModel(res.type, res.seed);
         } else if (res.type === 'berry_bush') {
           mesh = createBushModel(res.hasBerries);
+        } else if (res.type && res.type.startsWith('wild_')) {
+          mesh = createWildCropModel(res.type, res.seed);
         }
 
         const rx = res.x * WORLD_SCALE;
@@ -942,6 +946,10 @@ export class Renderer3D {
         const isOpen = b._isOpenedModal;
         const targetRot = isOpen ? -Math.PI / 2.2 : 0;
         mesh.lidPivot.rotation.x += (targetRot - mesh.lidPivot.rotation.x) * dt * 10;
+      }
+
+      if (b.type === 'farmland') {
+        updateFarmlandModel(mesh, b);
       }
     }
   }

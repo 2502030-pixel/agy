@@ -349,13 +349,72 @@ class Game {
 
     let interacted = false;
 
+    const held = this.player.getHeldItem();
+    const heldDef = held ? ITEMS[held.id] : null;
+    const actionX = this.input.mouseWorldX;
+    const actionY = this.input.mouseWorldY;
+    const playerActionDist = Math.hypot(actionX - this.player.x, actionY - this.player.y);
+
+    if (heldDef && heldDef.toolType === 'hoe') {
+      if (playerActionDist < 180 && this.world.isWalkable(actionX, actionY)) {
+        let blocked = false;
+        for (const building of this.entities.buildings) {
+          if (Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 22) {
+            blocked = true;
+            break;
+          }
+        }
+        for (const res of this.world.resources || []) {
+          if (res.hp > 0 && Math.hypot(actionX - res.x, actionY - res.y) < res.radius + 18) {
+            blocked = true;
+            break;
+          }
+        }
+        if (!blocked) {
+          this.entities.buildings.push(new Building('farmland', actionX, actionY));
+          this.player.reduceHeldItemDurability();
+          sound.build();
+          this.showToast('🌱 畑を耕しました');
+          this.renderHotbarUI();
+          interacted = true;
+        } else {
+          this.showToast('ここには畑を耕せません');
+          interacted = true;
+        }
+      }
+    } else if (heldDef && heldDef.toolType === 'watering_can') {
+      for (const building of this.entities.buildings) {
+        if (building.type === 'farmland' &&
+            Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 25 &&
+            playerActionDist < 180) {
+          building.watered = true;
+          building.waterTimer = 45;
+          sound.pickup();
+          this.showToast(building.cropId ? '💧 作物に水やりしました' : '💧 畑に水を撒きました');
+          interacted = true;
+          break;
+        }
+      }
+    }
+
     // 3Dレイキャストでホバーされているオブジェクトがあれば優先インタラクト
     const hovered = this.renderer3d.hoveredObject;
     if (hovered && hovered.userData && hovered.userData.entity) {
       const ent = hovered.userData.entity;
       const pDist = Math.hypot(this.player.x - ent.x, this.player.y - ent.y);
 
-      if (ent.type === 'door' && pDist < 120) {
+      if (ent.type === 'farmland' && pDist < 120 && ent.stage >= 3 && ent.cropId) {
+        const cropId = ent.cropId;
+        const yieldCount = 2 + Math.floor(Math.random() * 2);
+        this.entities.droppedItems.push(new DroppedItem(cropId, yieldCount, ent.x, ent.y));
+        this.entities.droppedItems.push(new DroppedItem(`${cropId}_seed`, 1 + Math.floor(Math.random() * 2), ent.x + 8, ent.y));
+        ent.cropId = null;
+        ent.growth = 0;
+        ent.stage = 0;
+        sound.pickup();
+        this.showToast(`🌾 ${ITEMS[cropId].name}を収穫しました`);
+        interacted = true;
+      } else if (ent.type === 'door' && pDist < 120) {
         ent.isOpen = !ent.isOpen;
         sound.build();
         this.showToast(ent.isOpen ? 'ドアを開けました' : 'ドアを閉めました');
@@ -377,7 +436,19 @@ class Game {
         const pDist = Math.hypot(this.player.x - b.x, this.player.y - b.y);
 
         if (dist < b.radius + 28 && pDist < 120) {
-          if (b.type === 'door') {
+          if (b.type === 'farmland' && b.stage >= 3 && b.cropId) {
+            const cropId = b.cropId;
+            const yieldCount = 2 + Math.floor(Math.random() * 2);
+            this.entities.droppedItems.push(new DroppedItem(cropId, yieldCount, b.x, b.y));
+            this.entities.droppedItems.push(new DroppedItem(`${cropId}_seed`, 1 + Math.floor(Math.random() * 2), b.x + 8, b.y));
+            b.cropId = null;
+            b.growth = 0;
+            b.stage = 0;
+            sound.pickup();
+            this.showToast(`🌾 ${ITEMS[cropId].name}を収穫しました`);
+            interacted = true;
+            break;
+          } else if (b.type === 'door') {
             b.isOpen = !b.isOpen;
             sound.build();
             this.showToast(b.isOpen ? 'ドアを開けました' : 'ドアを閉めました');
@@ -427,6 +498,43 @@ class Game {
 
     if (def.toolType === 'fishing_rod') {
       this.handleFishingAction();
+    } else if (def.toolType === 'watering_can') {
+      const actionX = this.input.mouseWorldX;
+      const actionY = this.input.mouseWorldY;
+      for (const building of this.entities.buildings) {
+        if (building.type === 'farmland' &&
+            Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 25 &&
+            Math.hypot(this.player.x - building.x, this.player.y - building.y) < 180) {
+          building.watered = true;
+          building.waterTimer = 45;
+          sound.pickup();
+          this.showToast(building.cropId ? '💧 作物に水やりしました' : '💧 畑に水を撒きました');
+          this.renderHotbarUI();
+          return;
+        }
+      }
+    } else if (def.type === 'seed') {
+      const actionX = this.input.mouseWorldX;
+      const actionY = this.input.mouseWorldY;
+      for (const building of this.entities.buildings) {
+        if (building.type === 'farmland' &&
+            Math.hypot(actionX - building.x, actionY - building.y) < building.radius + 25 &&
+            Math.hypot(this.player.x - building.x, this.player.y - building.y) < 180) {
+          if (building.cropId) {
+            this.showToast('この畑にはすでに作物があります');
+          } else {
+            building.cropId = def.cropType;
+            building.growth = 0;
+            building.stage = 0;
+            this.player.removeItem(this.player.selectedSlot, 1);
+            sound.pickup();
+            this.showToast(`🌱 ${ITEMS[def.cropType].name}を植えました`);
+            this.renderHotbarUI();
+          }
+          return;
+        }
+      }
+      this.showToast('畑の近くで種を使ってください');
     } else if (def.type === 'food' || def.type === 'medical') {
       this.player.useHeldItem(this.world, this.entities, this.entities.popups);
       this.renderHotbarUI();
